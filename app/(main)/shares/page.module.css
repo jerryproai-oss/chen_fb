@@ -686,27 +686,36 @@
 .locationAddress {
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
-  margin-bottom: 4px;
+}
+
+.locationAddrRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
 }
 
 .locationNavBtn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
-  background: #2d8a4e;
-  color: #fff;
-  border: none;
-  border-radius: 6px;
+  gap: 3px;
+  padding: 2px 10px;
+  background: rgba(25, 118, 210, 0.1);
+  color: #1976d2;
+  border: 1px solid rgba(25, 118, 210, 0.3);
+  border-radius: 14px;
   font-size: var(--font-size-xs);
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-  transition: opacity 0.2s;
+  transition: all 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .locationNavBtn:hover {
-  opacity: 0.9;
+  background: rgba(25, 118, 210, 0.2);
 }
 
 /* ── MEMO 卡片 ──────────────────────────────────────────────── */

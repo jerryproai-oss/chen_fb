@@ -1006,13 +1006,15 @@ export default function QuickSharesPage() {
                       {share.type === 'LOCATION' && (
                         <div>
                           <div className={styles.locationTitle}>{share.title || share.content}</div>
-                          {share.title && <div className={styles.locationAddress}>{share.content}</div>}
-                          {share.description && <div className={styles.locationAddress}>{share.description}</div>}
-                          {share.mapUrl && (
-                            <a href={share.mapUrl} target="_blank" rel="noopener noreferrer" className={styles.locationNavBtn}>
-                              🗺️ 開啟導航
-                            </a>
-                          )}
+                          <div className={styles.locationAddrRow}>
+                            <span className={styles.locationAddress}>{share.title ? share.content : ''}</span>
+                            {share.description && <span className={styles.locationAddress}>{share.description}</span>}
+                            {share.mapUrl && (
+                              <a href={share.mapUrl} target="_blank" rel="noopener noreferrer" className={styles.locationNavBtn}>
+                                📍 導航
+                              </a>
+                            )}
+                          </div>
                         </div>
                       )}
 
