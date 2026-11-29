@@ -726,6 +726,7 @@ export default function QuickSharesPage() {
 
       {/* ── 篩選 Tab ─────────────────────────────────────── */}
       <div className={styles.filterSection}>
+        <div className={styles.filterSectionTitle}>📋 已分享的內容</div>
         <div className={styles.filterTabs}>
           {([
             { key: '' as FilterType, label: '全部' },

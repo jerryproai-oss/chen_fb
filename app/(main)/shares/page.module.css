@@ -45,11 +45,16 @@
 /* ── 新增分享區 ─────────────────────────────────────────────── */
 
 .createCard {
-  background: var(--bg-card);
+  background: linear-gradient(135deg, rgba(90, 122, 90, 0.06) 0%, rgba(139, 111, 71, 0.04) 100%);
   border-radius: 12px;
   padding: var(--space-md);
-  margin-bottom: var(--space-md);
-  border: 1px solid var(--border-color);
+  margin-bottom: var(--space-lg);
+  border: 2px solid var(--color-primary);
+  position: relative;
+}
+
+[data-theme="dark"] .createCard {
+  background: linear-gradient(135deg, rgba(90, 122, 90, 0.12) 0%, rgba(139, 111, 71, 0.08) 100%);
 }
 
 .typeTabs {
@@ -166,7 +171,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 20px;
-  background: var(--color-primary);
+  background: #1976d2;
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -178,6 +183,7 @@
 
 .submitBtn:hover {
   opacity: 0.9;
+  background: #1565c0;
 }
 
 .submitBtn:disabled {
@@ -435,6 +441,16 @@
   margin-bottom: var(--space-md);
 }
 
+.filterSectionTitle {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .filterTabs {
   display: flex;
   gap: 6px;
@@ -468,14 +484,14 @@
 }
 
 .filterTab:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: #546e7a;
+  color: #546e7a;
 }
 
 .filterTabActive {
-  background: var(--color-primary);
+  background: #546e7a;
   color: #fff;
-  border-color: var(--color-primary);
+  border-color: #546e7a;
 }
 
 /* ── 分享卡片列表 ───────────────────────────────────────────── */
