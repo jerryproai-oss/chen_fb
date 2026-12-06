@@ -745,6 +745,11 @@ enum NoteVisibility {
   SELECTED   // 指定家人
 }
 
+enum NoteStatus {
+  DRAFT      // 草稿（僅作者可見）
+  PUBLISHED  // 已發布
+}
+
 model Note {
   id          String         @id @default(uuid()) @db.Uuid
   authorId    String         @map("author_id") @db.Uuid
@@ -752,6 +757,7 @@ model Note {
   content     String         @default("")        // Markdown 內容
   color       String?                             // 背景色 hex
   pinned      Boolean        @default(false)
+  status      NoteStatus     @default(PUBLISHED)
   visibility  NoteVisibility @default(PRIVATE)
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
@@ -761,6 +767,7 @@ model Note {
   tags        NoteTag[]
 
   @@index([authorId])
+  @@index([authorId, status])
   @@map("notes")
 }
 

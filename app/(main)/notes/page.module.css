@@ -44,6 +44,212 @@
   text-decoration: underline;
 }
 
+.backLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-base);
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  margin-bottom: var(--space-sm);
+  padding: 6px 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.backLinkBtn:hover {
+  text-decoration: underline;
+}
+
+.backLinkBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ── Sticky Editor Status Bar ─────────────────────────────── */
+
+.stickyStatusBar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: var(--space-md);
+  background: var(--color-card);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.statusBarLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.statusBarRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.statusPillDraft {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+
+.statusPillPublished {
+  background: rgba(90, 122, 90, 0.12);
+  color: var(--color-primary);
+  border: 1px solid rgba(90, 122, 90, 0.25);
+}
+
+.syncIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.syncSaving {
+  color: #1976d2;
+  font-weight: 500;
+}
+
+.syncDirty {
+  color: #b45309;
+  font-weight: 500;
+}
+
+.syncSaved {
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.syncOffline {
+  color: #c62828;
+  font-weight: 500;
+}
+
+.spinIcon {
+  animation: noteSpin 1s linear infinite;
+}
+
+@keyframes noteSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.retrySyncBtn,
+.revertBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  transition: all var(--transition-fast);
+}
+
+.retrySyncBtn:hover,
+.revertBtn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+/* ── Local Draft Recovery Banner ──────────────────────────── */
+
+.recoveryBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.recoveryText {
+  flex: 1;
+  min-width: 200px;
+  line-height: 1.4;
+}
+
+.recoveryActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recoveryApplyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: #d97706;
+  color: #fff;
+  border: none;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.recoveryApplyBtn:hover {
+  opacity: 0.9;
+}
+
+.recoveryDiscardBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.recoveryDiscardBtn:hover {
+  border-color: #e53935;
+  color: #e53935;
+}
+
 /* ── Add Button ────────────────────────────────────────────── */
 
 .addBtn {
@@ -168,6 +374,20 @@
   font-weight: 600;
 }
 
+.tagChipDraftActive {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  font-weight: 600;
+}
+
+.filterDivider {
+  width: 1px;
+  background: var(--color-border);
+  margin: 2px 4px;
+  align-self: stretch;
+}
+
 /* ── Notes Grid ────────────────────────────────────────────── */
 
 .grid {
@@ -197,6 +417,24 @@
 .card:hover {
   box-shadow: var(--shadow-md);
   border-color: var(--color-primary);
+}
+
+.cardDraft {
+  border-style: dashed;
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(245, 158, 11, 0.03);
+}
+
+.draftBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+  white-space: nowrap;
 }
 
 .cardColorBar {
@@ -606,7 +844,44 @@
   gap: var(--space-sm);
 }
 
+.actionRowRight {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btnSecondary:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.btnSecondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btnSave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 10px 24px;
   border: none;
   border-radius: var(--radius-full);
@@ -616,6 +891,14 @@
   font-weight: 600;
   cursor: pointer;
   transition: opacity var(--transition-fast);
+}
+
+.btnSave:focus-visible,
+.btnSecondary:focus-visible,
+.btnDelete:focus-visible,
+.backLinkBtn:focus-visible {
+  outline: 3px solid #0b57d0;
+  outline-offset: 2px;
 }
 
 .btnSave:hover {
@@ -710,9 +993,15 @@
   }
 
   .btnSave,
+  .btnSecondary,
   .btnDelete {
     width: 100%;
     justify-content: center;
     text-align: center;
+  }
+
+  .actionRowRight {
+    width: 100%;
+    flex-direction: column;
   }
 }

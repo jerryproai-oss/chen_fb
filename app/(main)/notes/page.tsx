@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   Plus,
@@ -12,9 +11,17 @@ import {
   Users,
   UserCheck,
   Tag,
+  FileEdit,
+  Trash2,
 } from 'lucide-react';
 import HelpGuide from '@/components/ui/HelpGuide';
 import { notesHelp } from '@/lib/constants/help-content';
+import {
+  clearLocalNoteDraft,
+  listUnsyncedLocalNoteDrafts,
+  type LocalNoteDraft,
+  type NoteStatusType,
+} from '@/lib/notes/draft';
 import styles from './page.module.css';
 
 interface NoteTag {
@@ -28,6 +35,7 @@ interface NoteItem {
   content: string;
   color: string | null;
   pinned: boolean;
+  status?: NoteStatusType;
   visibility: 'PRIVATE' | 'FAMILY' | 'SELECTED';
   createdAt: string;
   updatedAt: string;
@@ -75,12 +83,37 @@ function stripMarkdown(md: string): string {
 }
 
 export default function NotesListPage() {
-  const router = useRouter();
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'DRAFT' | 'PUBLISHED'>('ALL');
   const [sortBy, setSortBy] = useState('updatedAt');
+  const [unsyncedDrafts, setUnsyncedDrafts] = useState<LocalNoteDraft[]>([]);
+
+  const refreshLocalDrafts = useCallback((serverNotes: NoteItem[]) => {
+    const locals = listUnsyncedLocalNoteDrafts();
+    const remaining: LocalNoteDraft[] = [];
+
+    for (const draft of locals) {
+      // 如果伺服器已存在內容完全相符且更新時間相近的記事（例如剛才 keepalive POST 成功入庫），自動清掉過期本機副本
+      const matchedServer = serverNotes.find((n) => {
+        if (draft.noteId && n.id !== draft.noteId) return false;
+        const contentMatch = n.content === draft.content;
+        const titleMatch = !draft.title.trim() || n.title === draft.title.trim();
+        const timeDiffMs = Math.abs(new Date(n.updatedAt).getTime() - new Date(draft.updatedAt).getTime());
+        return contentMatch && titleMatch && timeDiffMs < 60_000;
+      });
+
+      if (matchedServer) {
+        clearLocalNoteDraft(draft.noteId);
+      } else {
+        remaining.push(draft);
+      }
+    }
+
+    setUnsyncedDrafts(remaining);
+  }, []);
 
   const fetchNotes = useCallback(async () => {
     setLoading(true);
@@ -93,21 +126,34 @@ export default function NotesListPage() {
 
       const res = await fetch(`/api/notes?${params.toString()}`);
       if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = (await res.json()) as NoteItem[];
       setNotes(data);
+      refreshLocalDrafts(data);
     } catch {
-      // ignore
+      setUnsyncedDrafts(listUnsyncedLocalNoteDrafts());
     } finally {
       setLoading(false);
     }
-  }, [searchQuery, selectedTag, sortBy]);
+  }, [searchQuery, selectedTag, sortBy, refreshLocalDrafts]);
 
   useEffect(() => {
     fetchNotes();
   }, [fetchNotes]);
 
+  const draftCount = notes.filter((n) => n.status === 'DRAFT').length;
+  const displayedNotes = notes.filter((n) => {
+    if (statusFilter === 'ALL') return true;
+    const itemStatus = n.status || 'PUBLISHED';
+    return itemStatus === statusFilter;
+  });
+
   // 收集所有標籤
   const allTags = Array.from(new Set(notes.flatMap((n) => n.tags.map((t) => t.name))));
+
+  function handleDiscardLocalDraft(noteId: string | null) {
+    clearLocalNoteDraft(noteId);
+    setUnsyncedDrafts((prev) => prev.filter((d) => d.noteId !== noteId));
+  }
 
   return (
     <div className={styles.container}>
@@ -126,22 +172,50 @@ export default function NotesListPage() {
         </div>
       </div>
 
+      {/* 未同步本機草稿恢復提醒（離線或瞬間跳脫時保留） */}
+      {unsyncedDrafts.map((draft) => (
+        <div key={draft.draftKey} className={styles.recoveryBanner}>
+          <div className={styles.recoveryText}>
+            💾 發現一則尚未同步上雲端的本機草稿：「
+            {draft.title.trim() || stripMarkdown(draft.content).slice(0, 24) || '未命名草稿'}」
+          </div>
+          <div className={styles.recoveryActions}>
+            <Link
+              href={draft.noteId ? `/notes/${draft.noteId}` : '/notes/new'}
+              className={styles.recoveryApplyBtn}
+            >
+              繼續編輯
+            </Link>
+            <button
+              type="button"
+              className={styles.recoveryDiscardBtn}
+              onClick={() => handleDiscardLocalDraft(draft.noteId)}
+              title="捨棄此本機草稿"
+            >
+              <Trash2 size={13} /> 捨棄
+            </button>
+          </div>
+        </div>
+      ))}
+
       {/* 工具列 */}
       <div className={styles.toolbar}>
         <div className={styles.searchBar}>
           <Search size={16} className={styles.searchIcon} />
           <input
-            type="text"
+            type="search"
             className={styles.searchInput}
             placeholder="搜尋記事…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="搜尋記事"
           />
         </div>
         <select
           className={styles.sortSelect}
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
+          aria-label="排序方式"
         >
           <option value="updatedAt">依修改時間</option>
           <option value="createdAt">依建立時間</option>
@@ -149,39 +223,56 @@ export default function NotesListPage() {
         </select>
       </div>
 
-      {/* 標籤篩選 */}
-      {allTags.length > 0 && (
-        <div className={styles.tagRow}>
+      {/* 狀態與標籤篩選 */}
+      <div className={styles.tagRow}>
+        <button
+          type="button"
+          className={`${styles.tagChip} ${statusFilter === 'ALL' ? styles.tagChipActive : ''}`}
+          onClick={() => setStatusFilter('ALL')}
+        >
+          全部 ({notes.length})
+        </button>
+        <button
+          type="button"
+          className={`${styles.tagChip} ${statusFilter === 'DRAFT' ? styles.tagChipDraftActive : ''}`}
+          onClick={() => setStatusFilter(statusFilter === 'DRAFT' ? 'ALL' : 'DRAFT')}
+        >
+          <FileEdit size={12} /> 草稿 ({draftCount})
+        </button>
+        <button
+          type="button"
+          className={`${styles.tagChip} ${statusFilter === 'PUBLISHED' ? styles.tagChipActive : ''}`}
+          onClick={() => setStatusFilter(statusFilter === 'PUBLISHED' ? 'ALL' : 'PUBLISHED')}
+        >
+          已發布 ({notes.length - draftCount})
+        </button>
+
+        {allTags.length > 0 && <span className={styles.filterDivider} aria-hidden="true" />}
+
+        {allTags.map((tag) => (
           <button
+            key={tag}
             type="button"
-            className={`${styles.tagChip} ${!selectedTag ? styles.tagChipActive : ''}`}
-            onClick={() => setSelectedTag('')}
+            className={`${styles.tagChip} ${selectedTag === tag ? styles.tagChipActive : ''}`}
+            onClick={() => setSelectedTag(selectedTag === tag ? '' : tag)}
           >
-            全部
+            <Tag size={12} /> {tag}
           </button>
-          {allTags.map((tag) => (
-            <button
-              key={tag}
-              type="button"
-              className={`${styles.tagChip} ${selectedTag === tag ? styles.tagChipActive : ''}`}
-              onClick={() => setSelectedTag(selectedTag === tag ? '' : tag)}
-            >
-              <Tag size={12} /> {tag}
-            </button>
-          ))}
-        </div>
-      )}
+        ))}
+      </div>
 
       {/* 內容 */}
       {loading ? (
         <div className={styles.loading}>載入中…</div>
-      ) : notes.length === 0 ? (
+      ) : displayedNotes.length === 0 ? (
         <div className={styles.emptyState}>
           <div className={styles.emptyIcon}>📝</div>
           <div className={styles.emptyText}>
-            {searchQuery || selectedTag ? '找不到符合的記事' : '還沒有記事，開始寫第一篇吧！'}
+            {searchQuery || selectedTag || statusFilter !== 'ALL'
+              ? '找不到符合的記事'
+              : '還沒有記事，開始寫第一篇吧！'}
           </div>
-          {!searchQuery && !selectedTag && (
+          {!searchQuery && !selectedTag && statusFilter === 'ALL' && (
             <Link href="/notes/new" className={styles.addBtn}>
               <Plus size={16} /> 新增記事
             </Link>
@@ -189,62 +280,79 @@ export default function NotesListPage() {
         </div>
       ) : (
         <div className={styles.grid}>
-          {notes.map((note) => (
-            <Link
-              key={note.id}
-              href={`/notes/${note.id}`}
-              className={styles.card}
-            >
-              {note.color && (
-                <div
-                  className={styles.cardColorBar}
-                  style={{ backgroundColor: note.color }}
-                />
-              )}
-              <div className={styles.cardHeader}>
-                <div className={styles.cardTitle}>{note.title}</div>
-                <div className={styles.cardBadges}>
-                  {note.pinned && (
-                    <span className={styles.pinnedBadge} title="已置頂">
-                      <Pin size={14} />
+          {displayedNotes.map((note) => {
+            const isDraft = note.status === 'DRAFT';
+            return (
+              <Link
+                key={note.id}
+                href={`/notes/${note.id}`}
+                className={`${styles.card} ${isDraft ? styles.cardDraft : ''}`}
+              >
+                {note.color && (
+                  <div
+                    className={styles.cardColorBar}
+                    style={{ backgroundColor: note.color }}
+                  />
+                )}
+                <div className={styles.cardHeader}>
+                  <div className={styles.cardTitle}>{note.title || '未命名草稿'}</div>
+                  <div className={styles.cardBadges}>
+                    {isDraft && (
+                      <span className={styles.draftBadge} title="草稿僅自己可見，編輯後自動儲存">
+                        草稿
+                      </span>
+                    )}
+                    {note.pinned && (
+                      <span className={styles.pinnedBadge} title="已置頂">
+                        <Pin size={14} />
+                      </span>
+                    )}
+                    <span
+                      className={styles.visibilityIcon}
+                      title={
+                        isDraft
+                          ? '草稿（僅自己可見）'
+                          : note.visibility === 'PRIVATE'
+                            ? '僅自己'
+                            : note.visibility === 'FAMILY'
+                              ? '全家人'
+                              : '指定家人'
+                      }
+                    >
+                      {getVisibilityIcon(isDraft ? 'PRIVATE' : note.visibility)}
                     </span>
-                  )}
-                  <span className={styles.visibilityIcon} title={
-                    note.visibility === 'PRIVATE' ? '僅自己' :
-                    note.visibility === 'FAMILY' ? '全家人' : '指定家人'
-                  }>
-                    {getVisibilityIcon(note.visibility)}
-                  </span>
+                  </div>
                 </div>
-              </div>
 
-              {note.content && (
-                <div className={styles.cardPreview}>
-                  {stripMarkdown(note.content).slice(0, 100)}
+                {note.content && (
+                  <div className={styles.cardPreview}>
+                    {stripMarkdown(note.content).slice(0, 100)}
+                  </div>
+                )}
+
+                {note.tags.length > 0 && (
+                  <div className={styles.cardTags}>
+                    {note.tags.slice(0, 3).map((t) => (
+                      <span key={t.id} className={styles.cardTag}>
+                        {t.name}
+                      </span>
+                    ))}
+                    {note.tags.length > 3 && (
+                      <span className={styles.cardTag}>+{note.tags.length - 3}</span>
+                    )}
+                  </div>
+                )}
+
+                <div className={styles.cardFooter}>
+                  <span className={styles.cardDate}>{formatDate(note.updatedAt)}</span>
+                  <span className={styles.cardAuthor}>{note.author.displayName}</span>
                 </div>
-              )}
-
-              {note.tags.length > 0 && (
-                <div className={styles.cardTags}>
-                  {note.tags.slice(0, 3).map((t) => (
-                    <span key={t.id} className={styles.cardTag}>
-                      {t.name}
-                    </span>
-                  ))}
-                  {note.tags.length > 3 && (
-                    <span className={styles.cardTag}>+{note.tags.length - 3}</span>
-                  )}
-                </div>
-              )}
-
-              <div className={styles.cardFooter}>
-                <span className={styles.cardDate}>{formatDate(note.updatedAt)}</span>
-                <span className={styles.cardAuthor}>{note.author.displayName}</span>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
+
