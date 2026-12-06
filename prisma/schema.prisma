@@ -185,6 +185,7 @@ model User {
   contacts              Contact[]
   notes                 Note[]
   noteAudiences         NoteAudience[]
+  noteVersions          NoteVersion[]
   quickShares           QuickShare[]
   shareCategories       ShareCategory[]
 
@@ -765,10 +766,27 @@ model Note {
   author      User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   audiences   NoteAudience[]
   tags        NoteTag[]
+  versions    NoteVersion[]
 
   @@index([authorId])
   @@index([authorId, status])
   @@map("notes")
+}
+
+model NoteVersion {
+  id         String   @id @default(uuid()) @db.Uuid
+  noteId     String   @map("note_id") @db.Uuid
+  title      String
+  content    String   @db.Text
+  reason     String   @default("AUTO") // AUTO / MANUAL / PUBLISH / BEFORE_RESTORE
+  editedById String   @map("edited_by_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  note     Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  editedBy User @relation(fields: [editedById], references: [id], onDelete: Cascade)
+
+  @@index([noteId, createdAt])
+  @@map("note_versions")
 }
 
 model NoteAudience {

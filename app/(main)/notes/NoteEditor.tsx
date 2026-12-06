@@ -15,8 +15,16 @@ import {
   FileEdit,
   Send,
   Loader2,
+  History,
+  Eye,
+  Columns2,
+  Pencil,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import AIAssistButton from '@/components/post/AIAssistButton';
+import TextToolbar from '@/components/post/TextToolbar';
+import { renderMarkdown } from '@/lib/markdown';
 import {
   clearLocalNoteDraft,
   deriveDraftTitle,
@@ -58,6 +66,47 @@ interface FamilyMember {
 }
 
 type SyncStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'local_only' | 'error';
+type ViewMode = 'edit' | 'split' | 'preview';
+
+interface NoteVersionItem {
+  id: string;
+  noteId: string;
+  title: string;
+  content: string;
+  reason: string;
+  createdAt: string;
+  editedBy: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+}
+
+function getVersionReasonLabel(reason: string): string {
+  switch (reason) {
+    case 'MANUAL':
+      return '手動存檔';
+    case 'PUBLISH':
+      return '發布前快照';
+    case 'BEFORE_RESTORE':
+      return '還原前備份';
+    default:
+      return '自動節點';
+  }
+}
+
+function formatDateTimeFull(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('zh-TW', {
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 interface NoteSnapshot {
   title: string;
@@ -132,9 +181,20 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
   const [restoredFromNewLocal, setRestoredFromNewLocal] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
+  // Markdown 檢視模式與版本紀錄
+  const [viewMode, setViewMode] = useState<ViewMode>('edit');
+  const [versions, setVersions] = useState<NoteVersionItem[]>([]);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState('');
+  const [previewVersionId, setPreviewVersionId] = useState<string | null>(null);
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null);
+
   const isAuthor = isNew || (!!currentUserId && noteData?.authorId === currentUserId);
 
   // Refs 供非同步儲存、unload flush、競態保護讀取最新狀態
+  const contentRef = useRef<HTMLTextAreaElement>(null);
+  const versionsSectionRef = useRef<HTMLDivElement>(null);
   const activeNoteIdRef = useRef<string | null>(initialNoteId);
   const isAuthorRef = useRef<boolean>(isNew);
   const hasUserEditedRef = useRef<boolean>(false);
@@ -159,7 +219,11 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
 
   useEffect(() => {
     isAuthorRef.current = isAuthor;
-  }, [isAuthor]);
+    // 若確認為他人分享的唯讀記事，自動切換至渲染預覽模式方便閱讀
+    if (!isNew && currentUserId && noteData?.authorId && noteData.authorId !== currentUserId) {
+      setViewMode('preview');
+    }
+  }, [isAuthor, isNew, currentUserId, noteData?.authorId]);
 
   useEffect(() => {
     activeNoteIdRef.current = activeNoteId;
@@ -270,7 +334,11 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
 
   // 雲端儲存核心（具備單飛鎖、新建無縫轉 PATCH、錯誤降級本機備援）
   const saveToCloud = useCallback(
-    async (options?: { targetStatus?: NoteStatusType; silent?: boolean }): Promise<string | null> => {
+    async (options?: {
+      targetStatus?: NoteStatusType;
+      silent?: boolean;
+      versionReason?: 'AUTO' | 'MANUAL' | 'PUBLISH';
+    }): Promise<string | null> => {
       if (!isAuthorRef.current) return activeNoteIdRef.current;
 
       // 若有請求正在執行，先等待完成再評估是否需要補發
@@ -312,6 +380,7 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
           visibility: snap.visibility,
           audienceIds: snap.audienceIds,
           tags: snap.tags,
+          ...(currentId ? { versionReason: options?.versionReason ?? 'AUTO' } : {}),
         };
 
         try {
@@ -515,6 +584,88 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
     };
   }, [flushKeepaliveOnExit, hasAnyContent]);
 
+  // 載入歷史版本
+  const fetchVersions = useCallback(async (targetId?: string | null) => {
+    const id = targetId ?? activeNoteIdRef.current;
+    if (!id) return;
+    setVersionsLoading(true);
+    setVersionsError('');
+    try {
+      const res = await fetch(`/api/notes/${id}/versions`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '載入歷史版本失敗');
+      }
+      const data = await res.json();
+      setVersions(data.versions || []);
+    } catch (err) {
+      setVersionsError(err instanceof Error ? err.message : '載入歷史版本失敗');
+    } finally {
+      setVersionsLoading(false);
+    }
+  }, []);
+
+  function handleToggleVersions(scrollToSection = false) {
+    const nextOpen = scrollToSection ? true : !versionsOpen;
+    setVersionsOpen(nextOpen);
+    if (nextOpen && activeNoteIdRef.current) {
+      void fetchVersions(activeNoteIdRef.current);
+      if (scrollToSection) {
+        requestAnimationFrame(() => {
+          versionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    }
+  }
+
+  async function handleRestoreVersion(version: NoteVersionItem) {
+    const targetId = activeNoteIdRef.current;
+    if (!targetId) return;
+    if (
+      !confirm(
+        `確定要還原至「${formatDateTimeFull(version.createdAt)}」的版本嗎？\n系統會自動先替您備份目前的內容，隨時可再還原回來。`
+      )
+    ) {
+      return;
+    }
+
+    setRestoringVersionId(version.id);
+    setError('');
+    try {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      const res = await fetch(`/api/notes/${targetId}/versions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ versionId: version.id }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '還原失敗');
+      }
+      const restored = await res.json();
+      const restoredSnap: NoteSnapshot = {
+        ...latestSnapshotRef.current,
+        title: restored.title,
+        content: restored.content,
+      };
+      setTitle(restored.title);
+      setContent(restored.content);
+      latestSnapshotRef.current = restoredSnap;
+      initialSnapshotRef.current = { ...restoredSnap };
+      lastSyncedHashRef.current = serializeSnapshot(restoredSnap);
+      hasUserEditedRef.current = false;
+      clearLocalNoteDraft(targetId);
+      setSyncStatus('saved');
+      setLastSavedAt(formatClockTime(restored.updatedAt));
+      setPreviewVersionId(null);
+      await fetchVersions(targetId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '還原版本失敗');
+    } finally {
+      setRestoringVersionId(null);
+    }
+  }
+
   // 快捷鍵 Ctrl+S / Cmd+S 立即儲存
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -524,12 +675,14 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
         if (!isAuthorRef.current) return;
         hasUserEditedRef.current = true;
         if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-        void saveToCloud({ silent: false });
+        void saveToCloud({ silent: false, versionReason: 'MANUAL' }).then((savedId) => {
+          if (savedId && versionsOpen) void fetchVersions(savedId);
+        });
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [saveToCloud]);
+  }, [saveToCloud, versionsOpen, fetchVersions]);
 
   // 標記使用者主動編輯
   function markEdited() {
@@ -543,7 +696,7 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
     try {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       if (isAuthorRef.current && hasUserEditedRef.current) {
-        await saveToCloud({ silent: true });
+        await saveToCloud({ silent: true, versionReason: 'AUTO' });
       }
     } finally {
       router.push('/notes');
@@ -561,7 +714,7 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
     hasUserEditedRef.current = true;
     setNoteStatus('DRAFT');
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    const savedId = await saveToCloud({ targetStatus: 'DRAFT', silent: false });
+    const savedId = await saveToCloud({ targetStatus: 'DRAFT', silent: false, versionReason: 'MANUAL' });
     setSaving(false);
     if (savedId) {
       router.push('/notes');
@@ -581,6 +734,7 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
       latestSnapshotRef.current = { ...latestSnapshotRef.current, title: finalTitle };
     }
 
+    const wasDraft = noteStatus === 'DRAFT';
     setSaving(true);
     setError('');
     hasUserEditedRef.current = true;
@@ -588,12 +742,16 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
     latestSnapshotRef.current = { ...latestSnapshotRef.current, status: 'PUBLISHED' };
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
 
-    const savedId = await saveToCloud({ targetStatus: 'PUBLISHED', silent: false });
+    const savedId = await saveToCloud({
+      targetStatus: 'PUBLISHED',
+      silent: false,
+      versionReason: wasDraft ? 'PUBLISH' : 'MANUAL',
+    });
     setSaving(false);
 
-    if (savedId && isNew) {
-      // 發布後確保 URL 已在該記事上
-      setActiveNoteId(savedId);
+    if (savedId) {
+      if (isNew) setActiveNoteId(savedId);
+      if (versionsOpen) void fetchVersions(savedId);
     }
   }
 
@@ -605,8 +763,9 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
     setNoteStatus('DRAFT');
     latestSnapshotRef.current = { ...latestSnapshotRef.current, status: 'DRAFT' };
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    await saveToCloud({ targetStatus: 'DRAFT', silent: false });
+    const savedId = await saveToCloud({ targetStatus: 'DRAFT', silent: false, versionReason: 'MANUAL' });
     setSaving(false);
+    if (savedId && versionsOpen) void fetchVersions(savedId);
   }
 
   // 還原進入編輯頁前的原始內容（防止誤刪後被自動儲存覆蓋）
@@ -799,6 +958,17 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
               <RotateCcw size={13} /> 還原編輯前
             </button>
           )}
+
+          {activeNoteId && (
+            <button
+              type="button"
+              className={`${styles.revertBtn} ${versionsOpen ? styles.revertBtnActive : ''}`}
+              onClick={() => handleToggleVersions(true)}
+              title="查看或還原雲端歷史版本"
+            >
+              <History size={13} /> 歷史版本
+            </button>
+          )}
         </div>
       </div>
 
@@ -868,33 +1038,95 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
           </div>
         </div>
 
-        {/* 內容 */}
+        {/* 內容（支援 Markdown 工具列 + 編輯 / 並排 / 預覽切換） */}
         <div className={styles.formGroup}>
-          <label className={styles.formLabel} htmlFor="note-content-input">
-            內容（支援 Markdown ・ 每停頓 1 秒自動存檔 ・ 支援 Ctrl+S）
-          </label>
-          <div className={styles.fieldRow}>
-            <textarea
-              id="note-content-input"
-              name="content"
-              className={styles.formTextarea}
-              placeholder="開始記錄靈感、待辦或生活筆記…（隨時離線或跳脫都會自動保留）"
-              value={content}
-              onChange={(e) => {
+          <div className={styles.contentHeaderRow}>
+            <label className={styles.formLabel} htmlFor="note-content-input">
+              內容（支援 Markdown ・ 每停頓 1 秒自動存檔 ・ Ctrl+S）
+            </label>
+            {isAuthor && (
+              <div className={styles.viewModeGroup} role="group" aria-label="Markdown 檢視模式">
+                <button
+                  type="button"
+                  className={`${styles.viewModeBtn} ${viewMode === 'edit' ? styles.viewModeBtnActive : ''}`}
+                  aria-pressed={viewMode === 'edit'}
+                  onClick={() => setViewMode('edit')}
+                >
+                  <Pencil size={13} /> 編輯
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.viewModeBtn} ${viewMode === 'split' ? styles.viewModeBtnActive : ''}`}
+                  aria-pressed={viewMode === 'split'}
+                  onClick={() => setViewMode('split')}
+                >
+                  <Columns2 size={13} /> 並排
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.viewModeBtn} ${viewMode === 'preview' ? styles.viewModeBtnActive : ''}`}
+                  aria-pressed={viewMode === 'preview'}
+                  onClick={() => setViewMode('preview')}
+                >
+                  <Eye size={13} /> 預覽
+                </button>
+              </div>
+            )}
+          </div>
+
+          {isAuthor && viewMode !== 'preview' && (
+            <TextToolbar
+              textareaRef={contentRef}
+              body={content}
+              onBodyChange={(newBody) => {
                 markEdited();
-                setContent(e.target.value);
+                setContent(newBody);
               }}
-              disabled={!isAuthor}
+              extra={
+                <AIAssistButton
+                  text={content}
+                  onApply={(c) => {
+                    markEdited();
+                    setContent(c);
+                  }}
+                  fieldType="body"
+                  context={{ title, body: content }}
+                />
+              }
             />
-            <AIAssistButton
-              text={content}
-              onApply={(c) => {
-                markEdited();
-                setContent(c);
-              }}
-              fieldType="body"
-              context={{ title, body: content }}
-            />
+          )}
+
+          <div className={viewMode === 'split' ? styles.editorSplitGrid : undefined}>
+            {viewMode !== 'preview' && (
+              <textarea
+                ref={contentRef}
+                id="note-content-input"
+                name="content"
+                className={styles.formTextarea}
+                placeholder="開始記錄靈感、待辦或生活筆記…（隨時離線或跳脫都會自動保留）"
+                value={content}
+                onChange={(e) => {
+                  markEdited();
+                  setContent(e.target.value);
+                }}
+                disabled={!isAuthor}
+              />
+            )}
+
+            {(viewMode === 'preview' || viewMode === 'split') && (
+              <div className={styles.markdownPreviewBox} aria-label="Markdown 即時預覽">
+                {content.trim() ? (
+                  <div
+                    className={styles.markdownPreviewContent}
+                    dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
+                  />
+                ) : (
+                  <div className={styles.markdownPreviewEmpty}>
+                    尚未輸入內容，於左側編輯即可即時預覽排版效果
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -1105,6 +1337,93 @@ export default function NoteEditor({ noteData, isNew }: NoteEditorProps) {
           </div>
         )}
       </div>
+
+      {/* 記事歷史版本紀錄卡片 */}
+      {activeNoteId && (
+        <div ref={versionsSectionRef} className={styles.versionsCard}>
+          <button
+            type="button"
+            className={styles.versionsHeaderBtn}
+            onClick={() => handleToggleVersions(false)}
+            aria-expanded={versionsOpen}
+          >
+            <span className={styles.versionsHeaderTitle}>
+              <History size={16} />
+              歷史版本紀錄
+              {versions.length > 0 && <span className={styles.versionCount}>({versions.length})</span>}
+            </span>
+            <span className={styles.versionsToggleIcon}>
+              {versionsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </span>
+          </button>
+
+          {versionsOpen && (
+            <div className={styles.versionsBody}>
+              {versionsLoading ? (
+                <div className={styles.versionsEmpty}>載入歷史版本中…</div>
+              ) : versionsError ? (
+                <div className={styles.error}>{versionsError}</div>
+              ) : versions.length === 0 ? (
+                <div className={styles.versionsEmpty}>
+                  尚無歷史快照（點擊手動儲存、發布或持續編輯每 3 分鐘會自動保留一份歷史節點）
+                </div>
+              ) : (
+                <div className={styles.versionsList}>
+                  {versions.map((v) => {
+                    const isPreviewing = previewVersionId === v.id;
+                    const isRestoring = restoringVersionId === v.id;
+                    return (
+                      <div key={v.id} className={styles.versionItem}>
+                        <div className={styles.versionItemTop}>
+                          <div className={styles.versionMeta}>
+                            <span className={styles.versionReasonBadge}>
+                              {getVersionReasonLabel(v.reason)}
+                            </span>
+                            <span className={styles.versionDate}>{formatDateTimeFull(v.createdAt)}</span>
+                            <span className={styles.versionAuthor}>・{v.editedBy.displayName}</span>
+                          </div>
+                          <div className={styles.versionActions}>
+                            <button
+                              type="button"
+                              className={styles.versionActionBtn}
+                              onClick={() => setPreviewVersionId(isPreviewing ? null : v.id)}
+                            >
+                              <Eye size={13} /> {isPreviewing ? '收合' : '檢視'}
+                            </button>
+                            {isAuthor && (
+                              <button
+                                type="button"
+                                className={styles.versionRestoreBtn}
+                                onClick={() => void handleRestoreVersion(v)}
+                                disabled={isRestoring}
+                              >
+                                <RotateCcw size={13} /> {isRestoring ? '還原中…' : '還原此版本'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className={styles.versionTitlePreview}>標題：{v.title || '未命名草稿'}</div>
+                        {isPreviewing && (
+                          <div className={styles.versionContentPreview}>
+                            {v.content.trim() ? (
+                              <div
+                                className={styles.markdownPreviewContent}
+                                dangerouslySetInnerHTML={{ __html: renderMarkdown(v.content) }}
+                              />
+                            ) : (
+                              <span className={styles.markdownPreviewEmpty}>（此版本內容為空）</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withAuth } from '@/lib/auth/middleware';
 import { prisma } from '@/lib/db/client';
 import { deriveDraftTitle } from '@/lib/notes/draft';
+import {
+  canAccessNote,
+  maybeCreateNoteVersionSnapshot,
+  NOTE_DETAIL_INCLUDE,
+  type NoteVersionReason,
+} from '@/lib/notes/server';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -11,34 +17,14 @@ export const GET = withAuth(async ({ user }, _req, routeCtx) => {
 
   const note = await prisma.note.findUnique({
     where: { id },
-    include: {
-      author: { select: { id: true, displayName: true, avatarUrl: true } },
-      tags: { select: { id: true, name: true } },
-      audiences: {
-        select: {
-          userId: true,
-          user: { select: { id: true, displayName: true } },
-        },
-      },
-    },
+    include: NOTE_DETAIL_INCLUDE,
   });
 
   if (!note) {
     return NextResponse.json({ error: '記事不存在' }, { status: 404 });
   }
 
-  // 權限檢查：草稿僅作者本人可存取
-  const isAuthor = note.authorId === user.id;
-  if (note.status === 'DRAFT' && !isAuthor) {
-    return NextResponse.json({ error: '無權存取此記事' }, { status: 403 });
-  }
-
-  const isFamily = note.visibility === 'FAMILY';
-  const isSelected =
-    note.visibility === 'SELECTED' &&
-    note.audiences.some((a) => a.userId === user.id);
-
-  if (!isAuthor && !isFamily && !isSelected) {
+  if (!canAccessNote(user.id, note)) {
     return NextResponse.json({ error: '無權存取此記事' }, { status: 403 });
   }
 
@@ -64,7 +50,7 @@ export const PATCH = withAuth(async ({ user }, req, routeCtx) => {
     return NextResponse.json({ error: '無效的請求格式' }, { status: 400 });
   }
 
-  const { title, content, color, pinned, status, visibility, audienceIds, tags } = body as {
+  const { title, content, color, pinned, status, visibility, audienceIds, tags, versionReason } = body as {
     title?: string;
     content?: string;
     color?: string | null;
@@ -73,6 +59,7 @@ export const PATCH = withAuth(async ({ user }, req, routeCtx) => {
     visibility?: string;
     audienceIds?: string[];
     tags?: string[];
+    versionReason?: string;
   };
 
   const validStatuses = ['DRAFT', 'PUBLISHED'];
@@ -108,8 +95,29 @@ export const PATCH = withAuth(async ({ user }, req, routeCtx) => {
     ? (visibility as 'PRIVATE' | 'FAMILY' | 'SELECTED')
     : undefined;
 
-  // 使用 transaction 處理 audiences 和 tags 的刪除重建
+  const validReasons: NoteVersionReason[] = ['AUTO', 'MANUAL', 'PUBLISH', 'BEFORE_RESTORE'];
+  const snapshotReason: NoteVersionReason =
+    versionReason && validReasons.includes(versionReason as NoteVersionReason)
+      ? (versionReason as NoteVersionReason)
+      : status === 'PUBLISHED' && existing.status === 'DRAFT'
+        ? 'PUBLISH'
+        : 'AUTO';
+
+  const nextTitleForSnapshot = resolvedTitle ?? existing.title;
+  const nextContentForSnapshot = typeof content === 'string' ? content : existing.content;
+
+  // 使用 transaction 處理版本快照、audiences 和 tags 的刪除重建
   const note = await prisma.$transaction(async (tx) => {
+    await maybeCreateNoteVersionSnapshot(tx, {
+      noteId: id,
+      userId: user.id,
+      previousTitle: existing.title,
+      previousContent: existing.content,
+      nextTitle: nextTitleForSnapshot,
+      nextContent: nextContentForSnapshot,
+      reason: snapshotReason,
+    });
+
     // 更新 audiences（如果有變更）
     if (vis !== undefined && Array.isArray(audienceIds)) {
       await tx.noteAudience.deleteMany({ where: { noteId: id } });
@@ -146,16 +154,7 @@ export const PATCH = withAuth(async ({ user }, req, routeCtx) => {
         ...(status !== undefined && { status: nextStatus }),
         ...(vis !== undefined && { visibility: vis }),
       },
-      include: {
-        author: { select: { id: true, displayName: true, avatarUrl: true } },
-        tags: { select: { id: true, name: true } },
-        audiences: {
-          select: {
-            userId: true,
-            user: { select: { id: true, displayName: true } },
-          },
-        },
-      },
+      include: NOTE_DETAIL_INCLUDE,
     });
   });
 
