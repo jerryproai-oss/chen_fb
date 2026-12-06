@@ -1,126 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
-
-// ── 看板範本 ────────────────────────────────────────────────
-
-const TEMPLATES: Record<string, { emoji: string; title: string; columns: { title: string; color: string }[] }> = {
-  chores: {
-    emoji: '🏠',
-    title: '家務管理',
-    columns: [
-      { title: '待辦', color: '#e3f2fd' },
-      { title: '進行中', color: '#fff3e0' },
-      { title: '完成', color: '#e8f5e9' },
-    ],
-  },
-  travel: {
-    emoji: '✈️',
-    title: '旅行規劃',
-    columns: [
-      { title: '構想', color: '#f3e5f5' },
-      { title: '規劃中', color: '#fff3e0' },
-      { title: '已預訂', color: '#e3f2fd' },
-      { title: '出發！', color: '#e8f5e9' },
-    ],
-  },
-  shopping: {
-    emoji: '🛒',
-    title: '採購清單',
-    columns: [
-      { title: '待買', color: '#fff3e0' },
-      { title: '已買', color: '#e8f5e9' },
-    ],
-  },
-  study: {
-    emoji: '📚',
-    title: '學習追蹤',
-    columns: [
-      { title: '待學習', color: '#e3f2fd' },
-      { title: '進行中', color: '#fff3e0' },
-      { title: '已完成', color: '#e8f5e9' },
-      { title: '複習', color: '#fce4ec' },
-    ],
-  },
-  health: {
-    emoji: '💪',
-    title: '健康管理',
-    columns: [
-      { title: '目標', color: '#e3f2fd' },
-      { title: '執行中', color: '#fff3e0' },
-      { title: '已達成', color: '#e8f5e9' },
-    ],
-  },
-  meal: {
-    emoji: '🍽️',
-    title: '每週菜單',
-    columns: [
-      { title: '週一～三', color: '#fce4ec' },
-      { title: '週四～五', color: '#e3f2fd' },
-      { title: '週六～日', color: '#f3e5f5' },
-      { title: '備料', color: '#fff3e0' },
-      { title: '完成', color: '#e8f5e9' },
-    ],
-  },
-  budget: {
-    emoji: '💰',
-    title: '家庭預算',
-    columns: [
-      { title: '規劃', color: '#e3f2fd' },
-      { title: '待繳', color: '#fff3e0' },
-      { title: '已繳', color: '#e8f5e9' },
-    ],
-  },
-  event: {
-    emoji: '🎉',
-    title: '活動企劃',
-    columns: [
-      { title: '發想', color: '#f3e5f5' },
-      { title: '準備中', color: '#fff3e0' },
-      { title: '執行', color: '#e3f2fd' },
-      { title: '回顧', color: '#e8f5e9' },
-    ],
-  },
-  reading: {
-    emoji: '📖',
-    title: '閱讀計畫',
-    columns: [
-      { title: '想讀', color: '#f3e5f5' },
-      { title: '閱讀中', color: '#fff3e0' },
-      { title: '讀完', color: '#e8f5e9' },
-      { title: '推薦', color: '#fce4ec' },
-    ],
-  },
-  moving: {
-    emoji: '📦',
-    title: '搬家清單',
-    columns: [
-      { title: '打包', color: '#fff3e0' },
-      { title: '搬運', color: '#e3f2fd' },
-      { title: '整理', color: '#f3e5f5' },
-      { title: '完成', color: '#e8f5e9' },
-    ],
-  },
-  pet: {
-    emoji: '🐾',
-    title: '寵物照顧',
-    columns: [
-      { title: '餵食', color: '#fff3e0' },
-      { title: '清潔', color: '#e3f2fd' },
-      { title: '就醫', color: '#fce4ec' },
-      { title: '用品', color: '#f3e5f5' },
-    ],
-  },
-  garden: {
-    emoji: '🌱',
-    title: '園藝種植',
-    columns: [
-      { title: '播種', color: '#e3f2fd' },
-      { title: '照顧', color: '#fff3e0' },
-      { title: '收成', color: '#e8f5e9' },
-    ],
-  },
-};
+import { KANBAN_TEMPLATE_MAP } from '@/lib/kanban/templates';
 
 /**
  * GET /api/kanban — 取得看板列表
@@ -207,14 +88,18 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     const body = await req.json();
     const { title, emoji, description, visibility, columns, template } = body;
 
-    // 使用範本
-    if (template && TEMPLATES[template]) {
-      const tmpl = TEMPLATES[template];
+    // 使用範本（允許同時自訂標題、圖示、說明，方便用同一範本開多個專案看板）
+    if (template && KANBAN_TEMPLATE_MAP[template]) {
+      const tmpl = KANBAN_TEMPLATE_MAP[template];
+      const customTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 50) : tmpl.title;
+      const customEmoji = typeof emoji === 'string' && emoji.trim() ? emoji.trim() : tmpl.emoji;
+      const customDesc = typeof description === 'string' && description.trim() ? description.trim() : null;
+
       const board = await prisma.kanbanBoard.create({
         data: {
-          title: tmpl.title,
-          emoji: tmpl.emoji,
-          description: null,
+          title: customTitle,
+          emoji: customEmoji,
+          description: customDesc,
           visibility: visibility === 'PRIVATE' ? 'PRIVATE' : 'FAMILY',
           creatorId: user.id,
           columns: {

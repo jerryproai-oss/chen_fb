@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import HelpGuide from '@/components/ui/HelpGuide';
 import { kanbanHelp } from '@/lib/constants/help-content';
+import { KANBAN_TEMPLATES, KANBAN_TEMPLATE_MAP, type KanbanTemplateCategory } from '@/lib/kanban/templates';
 import styles from './page.module.css';
 
 interface BoardItem {
@@ -38,27 +39,13 @@ interface BoardItem {
 }
 
 type FilterType = 'all' | 'family' | 'private' | 'archived';
-
-const TEMPLATES = [
-  { key: 'chores', emoji: '🏠', title: '家務管理', desc: '待辦・進行中・完成' },
-  { key: 'travel', emoji: '✈️', title: '旅行規劃', desc: '構想・規劃・預訂・出發' },
-  { key: 'shopping', emoji: '🛒', title: '採購清單', desc: '待買・已買' },
-  { key: 'study', emoji: '📚', title: '學習追蹤', desc: '待學習・進行中・完成・複習' },
-  { key: 'health', emoji: '💪', title: '健康管理', desc: '目標・執行中・已達成' },
-  { key: 'meal', emoji: '🍽️', title: '每週菜單', desc: '週一至週日・備料・完成' },
-  { key: 'budget', emoji: '💰', title: '家庭預算', desc: '規劃・待繳・已繳' },
-  { key: 'event', emoji: '🎉', title: '活動企劃', desc: '發想・準備・執行・回顧' },
-  { key: 'reading', emoji: '📖', title: '閱讀計畫', desc: '想讀・閱讀中・讀完・推薦' },
-  { key: 'moving', emoji: '📦', title: '搬家清單', desc: '打包・搬運・整理・完成' },
-  { key: 'pet', emoji: '🐾', title: '寵物照顧', desc: '餵食・清潔・就醫・用品' },
-  { key: 'garden', emoji: '🌱', title: '園藝種植', desc: '播種・照顧・收成' },
-];
+type TemplateFilterType = 'all' | KanbanTemplateCategory;
 
 const EMOJIS = [
-  '📋', '🏠', '✈️', '🛒', '📚', '🎯', '💡', '🎨',
-  '🧹', '🎉', '📝', '⭐', '💪', '🍽️', '💰', '📦',
-  '🐾', '🌱', '📖', '🎄', '🎓', '🏋️', '🎵', '🎮',
-  '🏖️', '🧳', '🔧', '🏆', '❤️', '🌈', '🍳', '🧸',
+  '📋', '📊', '🏗️', '🚀', '🐛', '🚢', '🏭', '🗺️',
+  '🎧', '💻', '⚙️', '🔧', '💡', '🎯', '📝', '⭐',
+  '🏠', '✈️', '🛒', '📚', '🎨', '🧹', '🎉', '💪',
+  '🍽️', '💰', '📦', '🐾', '🌱', '📖', '🏆', '❤️',
 ];
 
 export default function KanbanListPage() {
@@ -72,6 +59,7 @@ export default function KanbanListPage() {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // 建立看板表單狀態
+  const [templateFilter, setTemplateFilter] = useState<TemplateFilterType>('all');
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState('');
   const [formEmoji, setFormEmoji] = useState('📋');
@@ -126,7 +114,13 @@ export default function KanbanListPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           selectedTemplate
-            ? { template: selectedTemplate, visibility: formVisibility }
+            ? {
+                template: selectedTemplate,
+                title: formTitle.trim() || undefined,
+                emoji: formEmoji || undefined,
+                description: formDesc.trim() || undefined,
+                visibility: formVisibility,
+              }
             : {
                 title: formTitle.trim(),
                 emoji: formEmoji,
@@ -179,12 +173,21 @@ export default function KanbanListPage() {
   }
 
   function resetForm() {
+    setTemplateFilter('all');
     setSelectedTemplate(null);
     setFormTitle('');
     setFormEmoji('📋');
     setFormDesc('');
     setFormVisibility('FAMILY');
   }
+
+  const workTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'work').length;
+  const lifeTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'life').length;
+  const visibleTemplates =
+    templateFilter === 'all'
+      ? KANBAN_TEMPLATES
+      : KANBAN_TEMPLATES.filter((t) => t.category === templateFilter);
+  const activeTemplateObj = selectedTemplate ? KANBAN_TEMPLATE_MAP[selectedTemplate] : null;
 
   const canSubmit = selectedTemplate || formTitle.trim().length > 0;
 
@@ -316,35 +319,96 @@ export default function KanbanListPage() {
             </div>
 
             {/* 範本選擇 */}
-            <div className={styles.formLabel}>從範本開始</div>
-            <div className={styles.templateGrid}>
-              {TEMPLATES.map((t) => (
+            <div className={styles.templateHeaderRow}>
+              <div className={styles.formLabel} style={{ marginBottom: 0 }}>從範本開始</div>
+              <div className={styles.templateTabs} role="group" aria-label="範本分類">
                 <button
-                  key={t.key}
-                  className={`${styles.templateCard} ${selectedTemplate === t.key ? styles.templateCardActive : ''}`}
-                  onClick={() => {
-                    setSelectedTemplate(selectedTemplate === t.key ? null : t.key);
-                    if (selectedTemplate !== t.key) setFormTitle('');
-                  }}
+                  type="button"
+                  className={`${styles.templateTab} ${templateFilter === 'all' ? styles.templateTabActive : ''}`}
+                  aria-pressed={templateFilter === 'all'}
+                  onClick={() => setTemplateFilter('all')}
                 >
-                  <div className={styles.templateEmoji}>{t.emoji}</div>
-                  <div className={styles.templateTitle}>{t.title}</div>
-                  <div className={styles.templateDesc}>{t.desc}</div>
+                  全部 ({KANBAN_TEMPLATES.length})
                 </button>
-              ))}
+                <button
+                  type="button"
+                  className={`${styles.templateTab} ${templateFilter === 'work' ? styles.templateTabActive : ''}`}
+                  aria-pressed={templateFilter === 'work'}
+                  onClick={() => setTemplateFilter('work')}
+                >
+                  💼 軟體與生產 ({workTemplatesCount})
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.templateTab} ${templateFilter === 'life' ? styles.templateTabActive : ''}`}
+                  aria-pressed={templateFilter === 'life'}
+                  onClick={() => setTemplateFilter('life')}
+                >
+                  🏠 家庭與生活 ({lifeTemplatesCount})
+                </button>
+              </div>
             </div>
 
-            <div className={styles.divider}>或自訂看板</div>
+            <div className={styles.templateGrid}>
+              {visibleTemplates.map((t) => {
+                const isSelected = selectedTemplate === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    className={`${styles.templateCard} ${isSelected ? styles.templateCardActive : ''}`}
+                    onClick={() => {
+                      if (isSelected) {
+                        setSelectedTemplate(null);
+                        setFormTitle('');
+                        setFormEmoji('📋');
+                      } else {
+                        setSelectedTemplate(t.key);
+                        setFormTitle(t.title);
+                        setFormEmoji(t.emoji);
+                      }
+                    }}
+                  >
+                    <div className={styles.templateEmoji}>{t.emoji}</div>
+                    <div className={styles.templateTitle}>{t.title}</div>
+                    <div className={styles.templateDesc}>{t.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* 自訂表單 */}
+            {activeTemplateObj ? (
+              <div className={styles.selectedTemplateHint}>
+                <span>
+                  已選用「{activeTemplateObj.emoji} {activeTemplateObj.title}」範本欄位，可直接在下方修改看板名稱或圖示
+                </span>
+                <button
+                  type="button"
+                  className={styles.clearTemplateBtn}
+                  onClick={() => {
+                    setSelectedTemplate(null);
+                    setFormTitle('');
+                    setFormEmoji('📋');
+                  }}
+                >
+                  改為空白看板
+                </button>
+              </div>
+            ) : (
+              <div className={styles.divider}>或自訂看板</div>
+            )}
+
+            {/* 自訂 / 微調表單 */}
             <div className={styles.formGroup}>
               <label className={styles.formLabel}>圖示</label>
               <div className={styles.emojiPicker}>
                 {EMOJIS.map((e) => (
                   <button
                     key={e}
-                    className={`${styles.emojiBtn} ${formEmoji === e && !selectedTemplate ? styles.emojiBtnActive : ''}`}
-                    onClick={() => { setFormEmoji(e); setSelectedTemplate(null); }}
+                    type="button"
+                    className={`${styles.emojiBtn} ${formEmoji === e ? styles.emojiBtnActive : ''}`}
+                    onClick={() => setFormEmoji(e)}
                   >
                     {e}
                   </button>
@@ -353,19 +417,21 @@ export default function KanbanListPage() {
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel}>看板名稱</label>
+              <label className={styles.formLabel} htmlFor="kanban-board-title">看板名稱</label>
               <input
+                id="kanban-board-title"
                 className={styles.formInput}
-                placeholder="例如：週末計畫"
+                placeholder={activeTemplateObj ? activeTemplateObj.title : '例如：週末計畫、官網改版專案'}
                 value={formTitle}
-                onChange={(e) => { setFormTitle(e.target.value); setSelectedTemplate(null); }}
+                onChange={(e) => setFormTitle(e.target.value)}
                 maxLength={50}
               />
             </div>
 
             <div className={styles.formGroup}>
-              <label className={styles.formLabel}>描述（選填）</label>
+              <label className={styles.formLabel} htmlFor="kanban-board-desc">描述（選填）</label>
               <input
+                id="kanban-board-desc"
                 className={styles.formInput}
                 placeholder="看板說明..."
                 value={formDesc}
@@ -377,12 +443,14 @@ export default function KanbanListPage() {
               <label className={styles.formLabel}>可見度</label>
               <div className={styles.visibilityToggle}>
                 <button
+                  type="button"
                   className={`${styles.visibilityBtn} ${formVisibility === 'FAMILY' ? styles.visibilityBtnActive : ''}`}
                   onClick={() => setFormVisibility('FAMILY')}
                 >
                   <Globe size={16} /> 家庭共用
                 </button>
                 <button
+                  type="button"
                   className={`${styles.visibilityBtn} ${formVisibility === 'PRIVATE' ? styles.visibilityBtnActive : ''}`}
                   onClick={() => setFormVisibility('PRIVATE')}
                 >
@@ -392,6 +460,7 @@ export default function KanbanListPage() {
             </div>
 
             <button
+              type="button"
               className={styles.submitBtn}
               onClick={handleCreate}
               disabled={!canSubmit || creating}
