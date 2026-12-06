@@ -2,7 +2,7 @@
  * 看板預設範本定義（前後端共用單一來源）
  */
 
-export type KanbanTemplateCategory = 'work' | 'life';
+export type KanbanTemplateCategory = 'work' | 'marketing' | 'sports' | 'life';
 
 export interface KanbanTemplateColumn {
   title: string;
@@ -125,6 +125,164 @@ export const KANBAN_TEMPLATES: KanbanTemplateDefinition[] = [
       { title: '處理排查', color: '#fff3e0' },
       { title: '待客戶確認', color: '#e3f2fd' },
       { title: '已結案', color: '#e8f5e9' },
+    ],
+  },
+
+  // ── 行銷、企劃與電商範本 ─────────────────────────────────
+  {
+    key: 'marketing_campaign',
+    category: 'marketing',
+    emoji: '📣',
+    title: '行銷活動規劃',
+    desc: '構想・素材・投放・成效・復盤',
+    columns: [
+      { title: '活動構想', color: '#f3e5f5' },
+      { title: '素材製作', color: '#fff3e0' },
+      { title: '投放執行', color: '#e3f2fd' },
+      { title: '成效追蹤', color: '#fce4ec' },
+      { title: '結案復盤', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'planning',
+    category: 'marketing',
+    emoji: '🎯',
+    title: '商務與專案企劃',
+    desc: '發想・撰寫・審核・執行・結案',
+    columns: [
+      { title: '議題發想', color: '#f3e5f5' },
+      { title: '企劃撰寫', color: '#e3f2fd' },
+      { title: '提案審核', color: '#fff3e0' },
+      { title: '執行推進', color: '#fce4ec' },
+      { title: '結案彙整', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'ecommerce_listing',
+    category: 'marketing',
+    emoji: '🛍️',
+    title: '電商商品上架',
+    desc: '選品・圖文・設價・審核・開賣',
+    columns: [
+      { title: '選品開發', color: '#f3e5f5' },
+      { title: '商品攝影 / 圖文', color: '#fff3e0' },
+      { title: '價格 / 庫存設定', color: '#e3f2fd' },
+      { title: '測試審核', color: '#fce4ec' },
+      { title: '已上架開賣', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'ecommerce_fulfillment',
+    category: 'marketing',
+    emoji: '🚚',
+    title: '電商訂單與出貨',
+    desc: '新訂單・揀貨・出貨・配送・售後',
+    columns: [
+      { title: '新進訂單', color: '#fce4ec' },
+      { title: '揀貨備貨', color: '#fff3e0' },
+      { title: '包裝出貨', color: '#e3f2fd' },
+      { title: '配送追蹤', color: '#f3e5f5' },
+      { title: '完成 / 售後', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'social_content',
+    category: 'marketing',
+    emoji: '📱',
+    title: '社群內容經營',
+    desc: '選題・文案・製圖剪輯・排程・數據',
+    columns: [
+      { title: '選題靈感', color: '#f3e5f5' },
+      { title: '文案腳本', color: '#e3f2fd' },
+      { title: '圖影製作', color: '#fff3e0' },
+      { title: '排程發布', color: '#fce4ec' },
+      { title: '數據互動', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'kol_collab',
+    category: 'marketing',
+    emoji: '🤝',
+    title: 'KOL / 團購合作',
+    desc: '洽談・寄品・審稿・上線・請款',
+    columns: [
+      { title: '名單洽談', color: '#e3f2fd' },
+      { title: '寄品試用', color: '#fff3e0' },
+      { title: '圖文審稿', color: '#f3e5f5' },
+      { title: '上線追蹤', color: '#fce4ec' },
+      { title: '結算請款', color: '#e8f5e9' },
+    ],
+  },
+
+  // ── 體育、國手與訓練範本 ─────────────────────────────────
+  {
+    key: 'sports_training',
+    category: 'sports',
+    emoji: '🏋️',
+    title: '日常體能與專項訓練',
+    desc: '計畫・體能基本功・專項・恢復・完成',
+    columns: [
+      { title: '訓練計畫', color: '#e3f2fd' },
+      { title: '體能 / 基本功', color: '#fff3e0' },
+      { title: '專項技術', color: '#f3e5f5' },
+      { title: '恢復伸展', color: '#fce4ec' },
+      { title: '完成紀錄', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'national_team_prep',
+    category: 'sports',
+    emoji: '🏅',
+    title: '國手選拔與備戰',
+    desc: '門檻目標・階段集訓・模擬實戰・出賽',
+    columns: [
+      { title: '選拔門檻 / 目標', color: '#f3e5f5' },
+      { title: '階段集訓', color: '#fff3e0' },
+      { title: '模擬實戰', color: '#e3f2fd' },
+      { title: '狀態調整', color: '#fce4ec' },
+      { title: '正式出賽', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'competition_prep',
+    category: 'sports',
+    emoji: '🏆',
+    title: '賽事報名與出賽籌備',
+    desc: '報名・備戰・裝備交通・出賽・檢討',
+    columns: [
+      { title: '賽事資訊 / 報名', color: '#e3f2fd' },
+      { title: '備戰清單', color: '#fff3e0' },
+      { title: '裝備與交通住宿', color: '#f3e5f5' },
+      { title: '檢錄出賽', color: '#fce4ec' },
+      { title: '賽後檢討', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'sports_rehab',
+    category: 'sports',
+    emoji: '🩹',
+    title: '運動防護與復健',
+    desc: '評估・治療・肌力復健・測試・歸隊',
+    columns: [
+      { title: '不適評估', color: '#fce4ec' },
+      { title: '治療與冰熱敷', color: '#fff3e0' },
+      { title: '肌力復健', color: '#e3f2fd' },
+      { title: '低強度測試', color: '#f3e5f5' },
+      { title: '健康歸隊', color: '#e8f5e9' },
+    ],
+  },
+  {
+    key: 'team_tactics',
+    category: 'sports',
+    emoji: '🐉',
+    title: '團隊陣容與套路排練',
+    desc: '編排設計・分組拆練・整隊合練・定型',
+    columns: [
+      { title: '動作 / 戰術設計', color: '#f3e5f5' },
+      { title: '分組拆練', color: '#fff3e0' },
+      { title: '整隊合練', color: '#e3f2fd' },
+      { title: '錄影檢討修正', color: '#fce4ec' },
+      { title: '定型上陣', color: '#e8f5e9' },
     ],
   },
 

@@ -43,9 +43,9 @@ type TemplateFilterType = 'all' | KanbanTemplateCategory;
 
 const EMOJIS = [
   '📋', '📊', '🏗️', '🚀', '🐛', '🚢', '🏭', '🗺️',
-  '🎧', '💻', '⚙️', '🔧', '💡', '🎯', '📝', '⭐',
-  '🏠', '✈️', '🛒', '📚', '🎨', '🧹', '🎉', '💪',
-  '🍽️', '💰', '📦', '🐾', '🌱', '📖', '🏆', '❤️',
+  '📣', '🎯', '🛍️', '🚚', '📱', '🤝', '📈', '🏷️',
+  '🏅', '🏋️', '🏆', '🩹', '🐉', '⏱️', '🔥', '💪',
+  '🎧', '💻', '⚙️', '💡', '🏠', '✈️', '🛒', '📚',
 ];
 
 export default function KanbanListPage() {
@@ -182,6 +182,8 @@ export default function KanbanListPage() {
   }
 
   const workTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'work').length;
+  const marketingTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'marketing').length;
+  const sportsTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'sports').length;
   const lifeTemplatesCount = KANBAN_TEMPLATES.filter((t) => t.category === 'life').length;
   const visibleTemplates =
     templateFilter === 'all'
@@ -336,7 +338,23 @@ export default function KanbanListPage() {
                   aria-pressed={templateFilter === 'work'}
                   onClick={() => setTemplateFilter('work')}
                 >
-                  💼 軟體與生產 ({workTemplatesCount})
+                  💻 軟體與生產 ({workTemplatesCount})
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.templateTab} ${templateFilter === 'marketing' ? styles.templateTabActive : ''}`}
+                  aria-pressed={templateFilter === 'marketing'}
+                  onClick={() => setTemplateFilter('marketing')}
+                >
+                  📣 行銷與電商 ({marketingTemplatesCount})
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.templateTab} ${templateFilter === 'sports' ? styles.templateTabActive : ''}`}
+                  aria-pressed={templateFilter === 'sports'}
+                  onClick={() => setTemplateFilter('sports')}
+                >
+                  🏅 體育與訓練 ({sportsTemplatesCount})
                 </button>
                 <button
                   type="button"
