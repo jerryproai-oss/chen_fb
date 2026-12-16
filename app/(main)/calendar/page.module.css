@@ -1421,6 +1421,34 @@
   font-size: var(--font-size-sm);
 }
 
+/* ── 過往舊行程淡色顯示 ─────────────────────────────────── */
+
+.pastEventChip {
+  opacity: 0.48;
+  filter: saturate(0.6);
+}
+
+.pastEventChip:hover {
+  opacity: 0.88;
+  filter: saturate(0.9);
+}
+
+/* 跨月格子本身已有 opacity: 0.5，避免雙重降透明度過淡 */
+.dayDisabled .pastEventChip {
+  opacity: 0.85;
+  filter: saturate(0.7);
+}
+
+.pastEventCard {
+  opacity: 0.58;
+  filter: saturate(0.65);
+}
+
+.pastEventCard:hover {
+  opacity: 0.92;
+  filter: saturate(0.95);
+}
+
 /* ?�?� Mobile Responsive ?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?� */
 
 @media (max-width: 640px) {

@@ -719,6 +719,7 @@ export default function CalendarPage() {
                             const { m } = parseDateStr(cell.date);
                             const isCurrentMonth = m === currentMonth;
                             const isToday = cell.date === today;
+                            const isPastDay = cell.date < today;
                             const isSelected = cell.date === selectedDate;
                             const singleEvents = singleEventsByDate[cell.date] || [];
                             const maxShow = Math.max(4, 6 - maxRow);
@@ -782,6 +783,7 @@ export default function CalendarPage() {
                                       if (isEvStart) barClasses.push(styles.spanBarStart);
                                       if (isEvEnd) barClasses.push(styles.spanBarEnd);
                                       if (!isEvStart && !isEvEnd) barClasses.push(styles.spanBarMiddle);
+                                      if (isPastDay) barClasses.push(styles.pastEventChip);
 
                                       return (
                                         <div
@@ -807,7 +809,7 @@ export default function CalendarPage() {
                                   {singleEvents.slice(0, maxShow).map((ev) => (
                                     <div
                                       key={ev.id}
-                                      className={styles.eventChip}
+                                      className={`${styles.eventChip} ${isPastDay ? styles.pastEventChip : ''}`}
                                       style={{ backgroundColor: evColor(ev) }}
                                       title={evDisplayTitle(ev)}
                                       onClick={(e) => {
@@ -870,6 +872,7 @@ export default function CalendarPage() {
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
                 selectedDate={selectedDate}
+                today={today}
                 events={dayEvents}
                 currentUser={currentUser}
                 onAdd={() => handleOpenCreateModal(selectedDate)}
@@ -912,7 +915,7 @@ export default function CalendarPage() {
                         {allDayEvents.map((ev) => (
                           <div
                             key={ev.id}
-                            className={styles.eventChip}
+                            className={`${styles.eventChip} ${wd.date < today ? styles.pastEventChip : ''}`}
                             style={{ backgroundColor: evColor(ev) }}
                             onClick={() => handleOpenEditModal(ev)}
                           >
@@ -957,7 +960,7 @@ export default function CalendarPage() {
                               return (
                                 <div
                                   key={ev.id}
-                                  className={styles.weekTimeEvent}
+                                  className={`${styles.weekTimeEvent} ${wd.date < today ? styles.pastEventChip : ''}`}
                                   style={{
                                     backgroundColor: evColor(ev),
                                     top: `${topPx}px`,
@@ -992,6 +995,7 @@ export default function CalendarPage() {
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
                 selectedDate={selectedDate}
+                today={today}
                 events={dayEvents}
                 currentUser={currentUser}
                 onAdd={() => handleOpenCreateModal(selectedDate)}
@@ -1018,7 +1022,7 @@ export default function CalendarPage() {
                     {dayEvents.filter(e => e.isAllDay).map((ev) => (
                       <div
                         key={ev.id}
-                        className={styles.eventChip}
+                        className={`${styles.eventChip} ${selectedDate < today ? styles.pastEventChip : ''}`}
                         style={{ backgroundColor: evColor(ev), padding: '4px 8px' }}
                         onClick={() => handleOpenEditModal(ev)}
                       >
@@ -1048,7 +1052,7 @@ export default function CalendarPage() {
                           {hourEvents.map((ev) => (
                             <div
                               key={ev.id}
-                              className={styles.dayViewTimeEvent}
+                              className={`${styles.dayViewTimeEvent} ${selectedDate < today ? styles.pastEventChip : ''}`}
                               style={{ backgroundColor: evColor(ev) }}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1093,6 +1097,7 @@ export default function CalendarPage() {
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
                 selectedDate={selectedDate}
+                today={today}
                 events={dayEvents}
                 currentUser={currentUser}
                 onAdd={() => handleOpenCreateModal(selectedDate)}
@@ -1596,6 +1601,7 @@ function EventsSection({
   title,
   lunar,
   selectedDate,
+  today,
   events,
   currentUser,
   onAdd,
@@ -1605,6 +1611,7 @@ function EventsSection({
   title: string;
   lunar?: string;
   selectedDate?: string;
+  today: string;
   events: FamilyEventItem[];
   currentUser: UserProfile | null;
   onAdd: () => void;
@@ -1680,10 +1687,11 @@ function EventsSection({
             const isAdmin = currentUser && currentUser.role === 'ADMIN';
             const isSubscriptionEvent = Boolean(event.subscriptionId);
             const canEdit = !isSubscriptionEvent && (isOwner || (isAdmin && event.needsCar));
+            const isPastEvent = (event.endDate || event.eventDate) < today;
             return (
               <div
                 key={event.id}
-                className={styles.eventCard}
+                className={`${styles.eventCard} ${isPastEvent ? styles.pastEventCard : ''}`}
                 style={{ borderLeftColor: getEventDisplayColor({ needsCar: event.needsCar, id: event.id, color: event.color, authorCalendarColor: event.author?.calendarColor, subscriptionId: event.subscriptionId }) }}
               >
                 <div className={styles.eventMetaRow}>
