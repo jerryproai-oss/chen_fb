@@ -2,10 +2,16 @@
 
 .container {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   min-height: calc(100vh - 120px);
   padding: var(--space-md);
+}
+
+.wrapper {
+  width: 100%;
+  max-width: 400px;
 }
 
 .card {
@@ -202,4 +208,96 @@
 
 .backLink:hover {
   text-decoration: underline;
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(90, 122, 90, 0.1);
+  border: 1px solid rgba(90, 122, 90, 0.25);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  margin-bottom: var(--space-md);
+  text-align: left;
+}
+
+.resetSection {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-border-light);
+}
+
+.resetToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-family: inherit;
+  cursor: pointer;
+  padding: 4px 6px;
+  transition: color var(--transition-fast);
+}
+
+.resetToggleBtn:hover {
+  color: var(--color-error);
+}
+
+.resetBox {
+  margin-top: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(192, 80, 80, 0.35);
+  background: rgba(192, 80, 80, 0.05);
+  text-align: left;
+}
+
+.resetDesc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin-bottom: var(--space-sm);
+}
+
+.resetCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+  line-height: 1.4;
+  margin-bottom: var(--space-md);
+  cursor: pointer;
+}
+
+.resetCheck input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.resetConfirmBtn {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: #c05050;
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 42px;
+  transition: opacity var(--transition-fast);
+}
+
+.resetConfirmBtn:hover {
+  opacity: 0.9;
+}
+
+.resetConfirmBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

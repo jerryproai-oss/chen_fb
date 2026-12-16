@@ -95,6 +95,9 @@ export const AuditActions = {
   CAR_VEHICLE_UPDATE: "CAR_VEHICLE_UPDATE",
   CAR_MILEAGE_LOG: "CAR_MILEAGE_LOG",
 
+  // 特別區
+  VAULT_PIN_RESET: "VAULT_PIN_RESET",
+
   // 系統
   ADMIN_INIT: "ADMIN_INIT",
 } as const;
@@ -118,6 +121,7 @@ export const ResourceTypes = {
   NOTIFICATION: "NOTIFICATION",
   WIKI: "WIKI",
   CONTACT: "CONTACT",
+  VAULT: "VAULT",
   // 用車管理
   CAR_VEHICLE: "CAR_VEHICLE",
   CAR_BOOKING: "CAR_BOOKING",

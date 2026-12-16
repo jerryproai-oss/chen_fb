@@ -3,7 +3,14 @@ import { withAuth } from '@/lib/auth/middleware';
 import { prisma } from '@/lib/db/client';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { checkRateLimit } from '@/lib/vault/session';
+import { verifyPassword } from '@/lib/auth/password';
+import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
+import {
+  checkVaultLockout,
+  recordVaultFailure,
+  resetRateLimit,
+  revokeOwnerVaultSessions,
+} from '@/lib/vault/session';
 
 function validatePin(pin: string): string | null {
   if (typeof pin !== 'string') return '密碼格式錯誤';
@@ -47,8 +54,7 @@ export const POST = withAuth(async ({ user }, req) => {
 // 客戶端負責用舊 key 解密所有項目，再用新 key 重新加密後一併送上。
 // newSalt 由客戶端生成（Web Crypto randomBytes），與重新加密的項目一起提交。
 export const PUT = withAuth(async ({ user }, req) => {
-  // 暴力破解防護
-  const rl = checkRateLimit(user.id);
+  const rl = checkVaultLockout(user.id);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `嘗試次數過多，請 ${rl.retryAfter} 秒後再試` },
@@ -79,8 +85,17 @@ export const PUT = withAuth(async ({ user }, req) => {
 
   const oldPinValid = await bcrypt.compare(oldPin, vaultPin.pinHash);
   if (!oldPinValid) {
+    const fail = recordVaultFailure(user.id);
+    if (fail.locked) {
+      return NextResponse.json(
+        { error: `密碼錯誤次數過多，請 ${fail.retryAfter} 秒後再試` },
+        { status: 429 },
+      );
+    }
     return NextResponse.json({ error: '目前密碼不正確' }, { status: 401 });
   }
+
+  resetRateLimit(user.id);
 
   // 檢查現有項目數量
   const existingItems = await prisma.vaultItem.findMany({
@@ -112,7 +127,6 @@ export const PUT = withAuth(async ({ user }, req) => {
   const newPinHash = await bcrypt.hash(newPin, 12);
 
   await prisma.$transaction(async (tx) => {
-    // 更新 PIN
     await tx.vaultPin.update({
       where: { userId: user.id },
       data: {
@@ -121,7 +135,6 @@ export const PUT = withAuth(async ({ user }, req) => {
       },
     });
 
-    // 批次更新所有重新加密的項目
     if (Array.isArray(reEncryptedItems) && reEncryptedItems.length > 0) {
       for (const item of reEncryptedItems) {
         await tx.vaultItem.update({
@@ -136,5 +149,82 @@ export const PUT = withAuth(async ({ user }, req) => {
     }
   });
 
+  // 撤銷其他裝置/共用者的舊 session，保留當前操作者 token（若有傳入）
+  const currentToken = req.headers.get('x-vault-token');
+  await revokeOwnerVaultSessions(user.id, currentToken);
+
   return NextResponse.json({ success: true, salt: newSalt });
+});
+
+// DELETE — 忘記特別區密碼時，驗證帳號登入密碼後重設「我的特別區」
+// 因端對端加密無法在遺失密碼時解密舊密文，重設會一併清空個人特別區內的項目、共享權限與 PIN
+export const DELETE = withAuth(async ({ user }, req) => {
+  const rl = checkVaultLockout(user.id);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `嘗試次數過多，請 ${rl.retryAfter} 秒後再試` },
+      { status: 429 },
+    );
+  }
+
+  let body: { accountPassword?: string; confirmReset?: boolean };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: '無效的請求格式' }, { status: 400 });
+  }
+
+  const { accountPassword, confirmReset } = body;
+  if (confirmReset !== true) {
+    return NextResponse.json({ error: '請先勾選確認重設特別區' }, { status: 400 });
+  }
+  if (!accountPassword || typeof accountPassword !== 'string') {
+    return NextResponse.json({ error: '請輸入帳號登入密碼以驗證身分' }, { status: 400 });
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, passwordHash: true },
+  });
+  if (!dbUser) {
+    return NextResponse.json({ error: '找不到使用者帳號' }, { status: 404 });
+  }
+
+  const passwordValid = await verifyPassword(dbUser.passwordHash, accountPassword);
+  if (!passwordValid) {
+    const fail = recordVaultFailure(user.id);
+    await logAudit({
+      actorId: user.id,
+      action: AuditActions.VAULT_PIN_RESET,
+      resourceType: ResourceTypes.VAULT,
+      resourceId: user.id,
+      outcome: Outcomes.FAILURE,
+    });
+    if (fail.locked) {
+      return NextResponse.json(
+        { error: `帳號密碼錯誤次數過多，請 ${fail.retryAfter} 秒後再試` },
+        { status: 429 },
+      );
+    }
+    return NextResponse.json({ error: '帳號登入密碼不正確' }, { status: 401 });
+  }
+
+  resetRateLimit(user.id);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.vaultSession.deleteMany({ where: { ownerId: user.id } });
+    await tx.vaultMember.deleteMany({ where: { ownerId: user.id } });
+    await tx.vaultItem.deleteMany({ where: { userId: user.id } });
+    await tx.vaultPin.deleteMany({ where: { userId: user.id } });
+  });
+
+  await logAudit({
+    actorId: user.id,
+    action: AuditActions.VAULT_PIN_RESET,
+    resourceType: ResourceTypes.VAULT,
+    resourceId: user.id,
+    outcome: Outcomes.SUCCESS,
+  });
+
+  return NextResponse.json({ success: true });
 });

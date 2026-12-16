@@ -9,6 +9,15 @@ let _onLockCallback: (() => void) | null = null;
 
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 分鐘閒置後自動上鎖
 
+function clearVaultStorage(): void {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem('vault-token');
+  sessionStorage.removeItem('vault-salt');
+  sessionStorage.removeItem('vault-expires');
+  sessionStorage.removeItem('vault-owner-id');
+  sessionStorage.removeItem('vault_token');
+}
+
 export function setVaultKey(key: CryptoKey): void {
   _vaultKey = key;
   resetIdleTimer();
@@ -35,9 +44,7 @@ export function resetIdleTimer(): void {
   if (!_vaultKey) return;
   _idleTimer = setTimeout(() => {
     _vaultKey = null;
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem('vault_token');
-    }
+    clearVaultStorage();
     if (_onLockCallback) _onLockCallback();
   }, IDLE_TIMEOUT_MS);
 }
@@ -67,9 +74,7 @@ export function initIdleMonitor(): () => void {
       clearIdleTimer();
       _idleTimer = setTimeout(() => {
         _vaultKey = null;
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('vault_token');
-        }
+        clearVaultStorage();
         if (_onLockCallback) _onLockCallback();
       }, 30_000); // 離開頁面 30 秒後上鎖
     } else if (document.visibilityState === 'visible' && _vaultKey) {

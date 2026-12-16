@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Lock, Eye, EyeOff, AlertTriangle, Users } from 'lucide-react';
+import { Lock, ArrowLeft, Eye, EyeOff, AlertTriangle, Users, RotateCcw } from 'lucide-react';
 import { deriveKey } from '@/lib/vault/crypto';
-import { setVaultKey } from '@/lib/vault/keystore';
+import { setVaultKey, clearVaultKey } from '@/lib/vault/keystore';
 import HelpGuide from '@/components/ui/HelpGuide';
 import { vaultHelp } from '@/lib/constants/help-content';
 import styles from './page.module.css';
@@ -31,10 +31,21 @@ export default function VaultPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [setupMode, setSetupMode] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [showResetBox, setShowResetBox] = useState(false);
+  const [accountPassword, setAccountPassword] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 檢查是否已設定 Vault PIN + 共享保險庫
+  // 檢查是否已設定 Vault PIN + 共享保險庫，並讀取鎖定原因提示
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const reason = new URLSearchParams(window.location.search).get('reason');
+      if (reason === 'expired') {
+        setNotice('特別區已上鎖或工作階段逾時，請重新輸入密碼解鎖');
+      }
+    }
     fetch('/api/vault/status')
       .then((r) => r.json())
       .then((data) => {
@@ -146,9 +157,57 @@ export default function VaultPage() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       if (setupMode) handleSetup();
       else handleUnlock();
+    }
+  };
+
+  // 重設「我的特別區」（驗證帳號登入密碼後清除舊加密資料並重新設定密碼）
+  const handleResetVault = async () => {
+    if (!accountPassword) {
+      setError('請輸入帳號登入密碼');
+      return;
+    }
+    if (!confirmReset) {
+      setError('請先勾選確認重設特別區');
+      return;
+    }
+
+    setResetting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/vault/pin', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountPassword, confirmReset: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || '重設失敗');
+        return;
+      }
+
+      // 清除舊 sessionStorage 與記憶體金鑰，進入新密碼設定模式
+      clearVaultKey();
+      sessionStorage.removeItem('vault-token');
+      sessionStorage.removeItem('vault-salt');
+      sessionStorage.removeItem('vault-expires');
+      sessionStorage.removeItem('vault-owner-id');
+
+      setShowResetBox(false);
+      setAccountPassword('');
+      setConfirmReset(false);
+      setPin('');
+      setConfirmPin('');
+      setHasPin(false);
+      setSelectedVaultOwner(null);
+      setSetupMode(true);
+      setNotice('已重設「我的特別區」，請設定新的特別區密碼');
+    } catch {
+      setError('網路錯誤，請稍後再試');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -165,10 +224,11 @@ export default function VaultPage() {
 
   return (
     <div className={styles.container}>
-      <Link href="/profile" className={styles.backLink}>
-        <ArrowLeft size={16} /> 個人檔案
-      </Link>
-      <div className={styles.card}>
+      <div className={styles.wrapper}>
+        <Link href="/profile" className={styles.backLink}>
+          <ArrowLeft size={16} /> 個人檔案
+        </Link>
+        <div className={styles.card}>
         <div className={styles.lockIcon}>
           <Lock size={40} />
         </div>
@@ -181,6 +241,8 @@ export default function VaultPage() {
             ? '設定一組專屬密碼來保護你的私密資料'
             : '輸入密碼以進入特別區'}
         </p>
+
+        {notice && <p className={styles.notice}>{notice}</p>}
 
         {/* 共享保險庫選擇器（非設定模式且有共享保險庫時顯示） */}
         {!setupMode && (hasPin || sharedVaults.length > 0) && (
@@ -285,6 +347,62 @@ export default function VaultPage() {
           </p>
         )}
         </form>
+
+        {/* 忘記密碼重設入口（僅個人特別區且已設定過密碼時顯示） */}
+        {!setupMode && hasPin && selectedVaultOwner === null && (
+          <div className={styles.resetSection}>
+            <button
+              type="button"
+              className={styles.resetToggleBtn}
+              onClick={() => {
+                setShowResetBox(!showResetBox);
+                setError('');
+              }}
+            >
+              <RotateCcw size={14} />
+              {showResetBox ? '收起重設選項' : '忘記特別區密碼？重設特別區'}
+            </button>
+
+            {showResetBox && (
+              <div className={styles.resetBox}>
+                <p className={styles.resetDesc}>
+                  特別區採用瀏覽器端對端加密，忘記密碼無法還原既有密文。若需重設密碼，請輸入您的<strong>帳號登入密碼</strong>驗證身分：
+                </p>
+                <div className={styles.inputGroup}>
+                  <label className={styles.inputLabel} htmlFor="vault-reset-account-pw">
+                    帳號登入密碼
+                  </label>
+                  <input
+                    id="vault-reset-account-pw"
+                    type="password"
+                    className={styles.input}
+                    value={accountPassword}
+                    onChange={(e) => { setAccountPassword(e.target.value); setError(''); }}
+                    placeholder="輸入您登入拾日帳號的密碼"
+                    autoComplete="current-password"
+                  />
+                </div>
+                <label className={styles.resetCheck}>
+                  <input
+                    type="checkbox"
+                    checked={confirmReset}
+                    onChange={(e) => { setConfirmReset(e.target.checked); setError(''); }}
+                  />
+                  <span>我了解重設後將清空「我的特別區」原有的加密項目與共享權限</span>
+                </label>
+                <button
+                  type="button"
+                  className={styles.resetConfirmBtn}
+                  onClick={handleResetVault}
+                  disabled={resetting}
+                >
+                  {resetting ? '重設中…' : '驗證並重設特別區密碼'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       </div>
     </div>
   );

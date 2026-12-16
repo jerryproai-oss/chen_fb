@@ -193,7 +193,7 @@ export default function VaultListPage() {
     const token = getVaultToken();
     const expires = sessionStorage.getItem('vault-expires');
     if (!token || !expires || Date.now() > Number(expires)) {
-      router.replace('/vault');
+      router.replace('/vault?reason=expired');
       return;
     }
     // 檢查是否為共享保險庫
@@ -216,7 +216,7 @@ export default function VaultListPage() {
           headers: { 'x-vault-token': token },
         });
 
-        if (res.status === 401) { router.replace('/vault'); return; }
+        if (res.status === 401) { router.replace('/vault?reason=expired'); return; }
         if (!res.ok) throw new Error('載入失敗');
 
         const data = await res.json();
@@ -225,7 +225,7 @@ export default function VaultListPage() {
         // 從記憶體取得已衍生的加密金鑰（不再從 sessionStorage 讀 PIN）
         if (!cryptoKeyRef.current) {
           const memKey = getVaultKey();
-          if (!memKey) { router.replace('/vault'); return; }
+          if (!memKey) { router.replace('/vault?reason=expired'); return; }
           cryptoKeyRef.current = memKey;
         }
         const key = cryptoKeyRef.current;
@@ -288,7 +288,7 @@ export default function VaultListPage() {
   // ── M5: 閒置自動上鎖 ──
   useEffect(() => {
     setOnLockCallback(() => {
-      router.replace('/vault');
+      router.replace('/vault?reason=expired');
     });
     const cleanup = initIdleMonitor();
     return () => {
@@ -298,6 +298,13 @@ export default function VaultListPage() {
   }, [router]);
 
   const handleLock = () => {
+    const token = getVaultToken();
+    if (token) {
+      fetch('/api/vault/unlock', {
+        method: 'DELETE',
+        headers: { 'x-vault-token': token },
+      }).catch(() => {});
+    }
     sessionStorage.removeItem('vault-token');
     sessionStorage.removeItem('vault-salt');
     sessionStorage.removeItem('vault-expires');
@@ -416,12 +423,16 @@ export default function VaultListPage() {
       setChangePinProgress(`解密 ${encryptedItems.length} 個項目…`);
       const decryptedPairs: Array<{ id: string; title: string; content: string }> = [];
       for (const item of encryptedItems) {
-        const ivParts = item.iv.split('|');
-        const titleIv = ivParts[0];
-        const contentIv = ivParts.length > 1 ? ivParts[1] : ivParts[0];
-        const title = await decrypt(key, item.titleEnc, titleIv);
-        const content = await decrypt(key, item.contentEnc, contentIv);
-        decryptedPairs.push({ id: item.id, title, content });
+        try {
+          const ivParts = item.iv.split('|');
+          const titleIv = ivParts[0];
+          const contentIv = ivParts.length > 1 ? ivParts[1] : ivParts[0];
+          const title = await decrypt(key, item.titleEnc, titleIv);
+          const content = await decrypt(key, item.contentEnc, contentIv);
+          decryptedPairs.push({ id: item.id, title, content });
+        } catch {
+          throw new Error('部分舊項目無法以目前金鑰解密，無法直接更改密碼；若已遺失舊資料，請返回特別區入口使用帳號密碼重設特別區');
+        }
       }
 
       // 3. 用新 PIN derive 新 key
@@ -447,7 +458,10 @@ export default function VaultListPage() {
       setChangePinProgress('更新密碼…');
       const res = await fetch('/api/vault/pin', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-vault-token': token,
+        },
         body: JSON.stringify({
           oldPin: oldPinInput,
           newPin: newPinInput,

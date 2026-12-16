@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/auth/middleware';
 import { prisma } from '@/lib/db/client';
 import bcrypt from 'bcryptjs';
-import { createVaultSession, checkRateLimit, resetRateLimit } from '@/lib/vault/session';
+import {
+  createVaultSession,
+  checkVaultLockout,
+  recordVaultFailure,
+  resetRateLimit,
+  revokeVaultSession,
+} from '@/lib/vault/session';
 
 /**
  * POST /api/vault/unlock
@@ -12,8 +18,7 @@ import { createVaultSession, checkRateLimit, resetRateLimit } from '@/lib/vault/
  * - 有 vaultOwnerId: 解鎖他人共享給我的保險庫（需 VaultMember 權限）
  */
 export const POST = withAuth(async ({ user }, req) => {
-  // Rate limiting
-  const rl = checkRateLimit(user.id);
+  const rl = checkVaultLockout(user.id);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: `嘗試次數過多，請 ${rl.retryAfter} 秒後再試` },
@@ -51,14 +56,20 @@ export const POST = withAuth(async ({ user }, req) => {
 
   const valid = await bcrypt.compare(pin, record.pinHash);
   if (!valid) {
+    const fail = recordVaultFailure(user.id);
+    if (fail.locked) {
+      return NextResponse.json(
+        { error: `密碼錯誤次數過多，請 ${fail.retryAfter} 秒後再試` },
+        { status: 429 },
+      );
+    }
     return NextResponse.json({ error: '密碼錯誤' }, { status: 401 });
   }
 
-  // 密碼正確 — 重設 rate limit
+  // 密碼正確 — 重設失敗計數並建立資料庫持久化的 vault session
   resetRateLimit(user.id);
 
-  // session 的 userId 設為保險庫擁有者（用來 scope item 查詢）
-  const session = createVaultSession(targetUserId, user.id);
+  const session = await createVaultSession(targetUserId, user.id);
 
   return NextResponse.json({
     token: session.token,
@@ -66,4 +77,16 @@ export const POST = withAuth(async ({ user }, req) => {
     expiresAt: session.expiresAt,
     vaultOwnerId: targetUserId,
   });
+});
+
+/**
+ * DELETE /api/vault/unlock
+ * 立即上鎖並撤銷當前特別區 session token
+ */
+export const DELETE = withAuth(async (_ctx, req) => {
+  const token = req.headers.get('x-vault-token');
+  if (token) {
+    await revokeVaultSession(token);
+  }
+  return NextResponse.json({ success: true });
 });
