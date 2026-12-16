@@ -4,6 +4,10 @@
   margin-top: var(--space-md);
 }
 
+.panelNoTopMargin {
+  margin-top: 0;
+}
+
 /* ── 快速操作列 ────────────────────────────────────────────── */
 
 .quickActionsHeader {

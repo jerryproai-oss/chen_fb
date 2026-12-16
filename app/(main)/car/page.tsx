@@ -56,7 +56,7 @@ export default function CarPage() {
       </div>
 
       <div className={styles.panelCard}>
-        <CarManagementPanel />
+        <CarManagementPanel dividerPosition="none" />
       </div>
     </div>
   );

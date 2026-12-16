@@ -48,11 +48,16 @@ interface MileageForm {
 interface CarManagementPanelProps {
   /** 外部通知行事曆刷新事件 */
   onRefreshCalendar?: () => void;
+  /** 分隔線位置：top（預設，用於面板在下方時）、bottom（面板在上方時）、none（獨立頁面） */
+  dividerPosition?: 'top' | 'bottom' | 'none';
 }
 
 // ── Main Component ────────────────────────────────────────────
 
-export default function CarManagementPanel({ onRefreshCalendar }: CarManagementPanelProps) {
+export default function CarManagementPanel({
+  onRefreshCalendar,
+  dividerPosition = 'top',
+}: CarManagementPanelProps) {
   const router = useRouter();
 
   // Data
@@ -364,8 +369,8 @@ export default function CarManagementPanel({ onRefreshCalendar }: CarManagementP
   if (loading) return null;
 
   return (
-    <div className={styles.panel}>
-      <div className={styles.divider} />
+    <div className={`${styles.panel} ${dividerPosition !== 'top' ? styles.panelNoTopMargin : ''}`}>
+      {dividerPosition === 'top' && <div className={styles.divider} />}
 
       {/* Quick Actions */}
       <div className={styles.quickActionsHeader}>
@@ -455,6 +460,7 @@ export default function CarManagementPanel({ onRefreshCalendar }: CarManagementP
           <Plus size={14} /> 新增預約
         </button>
       </div>
+      {dividerPosition === 'bottom' && <div className={styles.divider} />}
 
       {/* ── New Booking Dialog ──────────────────────────── */}
       {showBooking && (

@@ -93,15 +93,6 @@
   box-shadow: var(--shadow-sm);
 }
 
-.panelCard > div {
-  margin-top: 0;
-}
-
-/* 隱藏在獨立車輛管理頁中不需要的頂部分隔線 */
-.panelCard > div > div:first-child {
-  display: none;
-}
-
 @media (max-width: 640px) {
   .container {
     padding: var(--space-sm);

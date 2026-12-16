@@ -824,8 +824,12 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 當日事件列表 — 桌面版在右側 */}
+              {/* 用車管理 & 當日事件列表 — 桌面版在右側 */}
               <div className={styles.eventsPane}>
+              <CarManagementPanel
+                dividerPosition="bottom"
+                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -836,7 +840,6 @@ export default function CalendarPage() {
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
               />
-              <CarManagementPanel onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)} />
               </div>
             </div>
           )}
@@ -943,8 +946,12 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 選取日事件列表 */}
+              {/* 用車管理 & 選取日事件列表 */}
               <div className={styles.eventsPane}>
+              <CarManagementPanel
+                dividerPosition="bottom"
+                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -955,7 +962,6 @@ export default function CalendarPage() {
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
               />
-              <CarManagementPanel onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)} />
               </div>
             </div>
           )}
@@ -1041,8 +1047,12 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 完整事件列表 */}
+              {/* 用車管理 & 完整事件列表 */}
               <div className={styles.eventsPane}>
+              <CarManagementPanel
+                dividerPosition="bottom"
+                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -1053,7 +1063,6 @@ export default function CalendarPage() {
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
               />
-              <CarManagementPanel onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)} />
               </div>
             </div>
           )}
