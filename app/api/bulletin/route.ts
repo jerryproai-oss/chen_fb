@@ -20,16 +20,10 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   futureDate.setUTCDate(futureDate.getUTCDate() + days);
 
   try {
-    // ── 1. 行事曆事件（重要 / 需用車，並過濾他人私人訂閱）────────
-    const events = await prisma.familyEvent.findMany({
+    // ── 1. 行事曆事件（重要 / 需用車 / 一般行程，並過濾他人私人訂閱）────────
+    const rawEvents = await prisma.familyEvent.findMany({
       where: {
         AND: [
-          {
-            OR: [
-              { needsCar: true },
-              { isImportant: true },
-            ],
-          },
           {
             OR: [
               { subscriptionId: null },
@@ -38,10 +32,20 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
             ],
           },
           {
-            eventDate: {
-              gte: todayUTC,
-              lte: futureDate,
-            },
+            OR: [
+              {
+                eventDate: {
+                  gte: todayUTC,
+                  lte: futureDate,
+                },
+              },
+              {
+                AND: [
+                  { eventDate: { lte: futureDate } },
+                  { endDate: { gte: todayUTC } },
+                ],
+              },
+            ],
           },
         ],
       },
@@ -56,7 +60,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
       orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
     });
 
-    const formatEvent = (ev: typeof events[number]): FamilyEventItem => ({
+    const formatEvent = (ev: typeof rawEvents[number]): FamilyEventItem => ({
       id: ev.id,
       authorId: ev.authorId,
       author: ev.author,
@@ -80,7 +84,11 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
       subscriptionName: ev.subscription?.name ?? null,
     });
 
-    const formattedEvents = events.map(formatEvent);
+    const formattedEvents = rawEvents.map(formatEvent);
+    const priorityEvents = formattedEvents.filter((e) => e.needsCar || e.isImportant);
+    const allGeneralEvents = formattedEvents.filter((e) => !e.needsCar && !e.isImportant);
+    const generalEvents = allGeneralEvents.slice(0, 5);
+    const generalEventsTotal = allGeneralEvents.length;
 
     // ── 2. 用車模組預約（CarBooking）──────────────────────────
     const bookings = await prisma.carBooking.findMany({
@@ -139,7 +147,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     });
 
     // ── 3. 合併並分類 ─────────────────────────────────────────
-    const allItems = [...formattedEvents, ...bookingItems]
+    const allItems = [...priorityEvents, ...bookingItems]
       .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 
     const importantEvents = allItems.filter((e) => e.isImportant);
@@ -184,6 +192,8 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
       carSchedule,
       carConflicts,
       latestQuickShares,
+      generalEvents,
+      generalEventsTotal,
     });
   } catch (error) {
     console.error('[GET /api/bulletin] 查詢失敗:', error);

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Home, Car, Star, AlertTriangle, Plus, Calendar, Pin, ExternalLink, MapPin, Lock, ArrowRight } from 'lucide-react';
+import { Home, Car, Star, AlertTriangle, Plus, Calendar, Pin, ExternalLink, MapPin, Lock, ArrowRight, Link2 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import { getEventDisplayColor } from '@/lib/constants/calendar-colors';
 import type { FamilyEventItem } from '@/lib/types';
@@ -121,6 +121,8 @@ interface BulletinData {
   carSchedule: FamilyEventItem[];
   carConflicts: Array<{ date: string; events: FamilyEventItem[] }>;
   latestQuickShares?: QuickSharePreviewItem[];
+  generalEvents?: FamilyEventItem[];
+  generalEventsTotal?: number;
 }
 
 export default function BulletinPage() {
@@ -502,6 +504,94 @@ export default function BulletinPage() {
           );
         })
       )}
+
+      {/* 近期一般行程預覽 */}
+      <section className={styles.generalPreviewSection} aria-label="近期一般行程預覽">
+        <div className={styles.generalPreviewHeader}>
+          <div className={styles.generalPreviewTitle}>
+            <Calendar size={16} />
+            近期一般行程預覽
+            {typeof data.generalEventsTotal === 'number' && data.generalEventsTotal > 0 && (
+              <span className={styles.generalPreviewCount}>{data.generalEventsTotal}</span>
+            )}
+          </div>
+          <Link href="/calendar" className={styles.generalPreviewMoreLink}>
+            前往行事曆
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+
+        {!data.generalEvents || data.generalEvents.length === 0 ? (
+          <Link href="/calendar" className={styles.generalPreviewEmpty}>
+            {RANGE_OPTIONS.find((r) => r.value === range)?.label || '此期間'}內尚無一般行程，點擊前往行事曆查看或新增 →
+          </Link>
+        ) : (
+          <div className={styles.generalPreviewList}>
+            {data.generalEvents.map((ev) => (
+              <Link
+                key={ev.id}
+                href={`/calendar?date=${ev.eventDate}`}
+                className={styles.generalPreviewCard}
+                style={{
+                  borderLeftColor: getEventDisplayColor({
+                    needsCar: ev.needsCar,
+                    id: ev.id,
+                    color: ev.color,
+                    authorCalendarColor: ev.author?.calendarColor,
+                    subscriptionId: ev.subscriptionId,
+                  }),
+                }}
+              >
+                <div className={styles.generalPreviewInfo}>
+                  <div className={styles.generalPreviewTitleRow}>
+                    <span className={styles.generalPreviewItemTitle}>{ev.title}</span>
+                    {ev.subscriptionName && (
+                      <span className={styles.generalSourceBadge}>
+                        <Link2 size={10} />
+                        {ev.subscriptionName}
+                      </span>
+                    )}
+                  </div>
+                  <div className={styles.generalPreviewMeta}>
+                    <span>
+                      {formatShortDate(ev.eventDate)}
+                      {isToday(ev.eventDate) ? '（今天）' : ''}
+                    </span>
+                    {!ev.isAllDay && ev.eventTime ? (
+                      <span>
+                        {ev.eventTime}
+                        {ev.endTime ? ` — ${ev.endTime}` : ''}
+                      </span>
+                    ) : ev.endDate && ev.endDate !== ev.eventDate ? (
+                      <span>
+                        {formatShortDate(ev.eventDate)} ~ {formatShortDate(ev.endDate)}
+                      </span>
+                    ) : (
+                      <span>全天</span>
+                    )}
+                    {ev.location && <span>📍 {ev.location}</span>}
+                  </div>
+                </div>
+                <div className={styles.eventAuthor}>
+                  <Avatar
+                    name={ev.author.displayName}
+                    avatarUrl={ev.author.avatarUrl}
+                    size="sm"
+                  />
+                  <span className={styles.eventAuthorName}>
+                    {ev.author.displayName}
+                  </span>
+                </div>
+              </Link>
+            ))}
+            {(data.generalEventsTotal ?? 0) > data.generalEvents.length && (
+              <Link href="/calendar" className={styles.generalPreviewFooterLink}>
+                還有 {(data.generalEventsTotal ?? 0) - data.generalEvents.length} 筆一般行程，前往行事曆查看全部 →
+              </Link>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* FAB → 跳到行事曆新增 */}
       <Link href="/calendar" className={styles.fab}>
