@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft,
@@ -178,9 +178,21 @@ export default function CalendarPage() {
       .catch(() => {});
   }, []);
 
+  const autoSyncTriggeredRef = useRef(false);
+  const currentYearRef = useRef(currentYear);
+  const currentMonthRef = useRef(currentMonth);
+  currentYearRef.current = currentYear;
+  currentMonthRef.current = currentMonth;
+
   // 取得當月行事曆事件
-  const fetchMonthEvents = useCallback(async (year: number, month: number) => {
-    setLoading(true);
+  const fetchMonthEvents = useCallback(async (
+    year: number,
+    month: number,
+    options?: { silent?: boolean },
+  ) => {
+    if (!options?.silent) {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/calendar?year=${year}&month=${month}`);
       if (!res.ok) throw new Error('Failed to fetch events');
@@ -189,13 +201,37 @@ export default function CalendarPage() {
     } catch (err) {
       console.error('Failed to load events:', err);
     } finally {
-      setLoading(false);
+      if (!options?.silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchMonthEvents(currentYear, currentMonth);
   }, [currentYear, currentMonth, fetchMonthEvents]);
+
+  // 進入行事曆頁時於背景檢查超過 30 分鐘未同步的訂閱（靜默更新，不影響畫面操作）
+  useEffect(() => {
+    if (autoSyncTriggeredRef.current) return;
+    autoSyncTriggeredRef.current = true;
+
+    let cancelled = false;
+    fetch('/api/calendar/subscriptions/auto-sync', { method: 'POST' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.hasChanges) {
+          fetchMonthEvents(currentYearRef.current, currentMonthRef.current, { silent: true });
+        }
+      })
+      .catch(() => {
+        // 背景自動檢查失敗時保持靜默，不中斷正常使用
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchMonthEvents]);
 
   // ── 導航 ──────────────────────────────────────────────────
 

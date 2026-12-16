@@ -6,6 +6,15 @@ import { parseIcs, type ParsedIcsEvent } from './ics';
 const MAX_ICS_BYTES = 5 * 1024 * 1024; // 5 MB 上限
 const FETCH_TIMEOUT_MS = 12_000;
 const HISTORY_CUTOFF_DAYS = 180; // 訂閱同步預設保留近半年內至未來的單次事件（循環事件全部保留）
+export const STALE_SYNC_INTERVAL_MS = 30 * 60 * 1000; // 30 分鐘自動過期重整門檻
+
+// 進程內併發去重鎖：避免同實例同時對同一訂閱重複發起抓取
+const inFlightSubscriptionSyncs = new Map<string, Promise<{
+  syncedCount: number;
+  created: number;
+  updated: number;
+  deleted: number;
+}>>();
 
 /** 判斷 IPv4 / IPv6 是否為私人、迴環或保留位址（SSRF 防護） */
 export function isPrivateOrReservedIp(ip: string): boolean {
@@ -375,4 +384,108 @@ export async function syncCalendarSubscription(subscriptionId: string): Promise<
       .catch(() => {});
     throw new Error(msg);
   }
+}
+
+/**
+ * 帶併發去重鎖的訂閱同步包裝，供自動同步與排程使用
+ */
+async function syncSubscriptionWithDedup(subscriptionId: string) {
+  const existing = inFlightSubscriptionSyncs.get(subscriptionId);
+  if (existing) return existing;
+
+  const task = syncCalendarSubscription(subscriptionId).finally(() => {
+    inFlightSubscriptionSyncs.delete(subscriptionId);
+  });
+  inFlightSubscriptionSyncs.set(subscriptionId, task);
+  return task;
+}
+
+/**
+ * 批次檢查並同步過期（或全部）的行事曆訂閱：
+ * - 傳入 userId 時僅處理該使用者有權限查看的訂閱（自己建立或已家庭共用）
+ * - 使用資料庫原子搶佔條件（lastSyncedAt < cutoff）防止 Vercel 多實例重複向 Google 抓取
+ * - 回傳僅含數量摘要，絕不曝露任何 iCal 私密網址
+ */
+export async function syncStaleSubscriptions(options?: {
+  userId?: string;
+  staleMs?: number;
+  forceAll?: boolean;
+}): Promise<{
+  checked: number;
+  synced: number;
+  changedEvents: number;
+  hasChanges: boolean;
+  failed: number;
+}> {
+  const staleMs = options?.staleMs ?? STALE_SYNC_INTERVAL_MS;
+  const forceAll = options?.forceAll ?? false;
+  const cutoff = new Date(Date.now() - staleMs);
+
+  const whereClause = options?.userId
+    ? {
+        AND: [
+          {
+            OR: [{ userId: options.userId }, { isShared: true }],
+          },
+          ...(forceAll
+            ? []
+            : [{ OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: cutoff } }] }]),
+        ],
+      }
+    : forceAll
+      ? {}
+      : { OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: cutoff } }] };
+
+  const candidates = await prisma.calendarSubscription.findMany({
+    where: whereClause,
+    select: { id: true },
+    orderBy: [{ lastSyncedAt: 'asc' }],
+  });
+
+  if (candidates.length === 0) {
+    return {
+      checked: 0,
+      synced: 0,
+      changedEvents: 0,
+      hasChanges: false,
+      failed: 0,
+    };
+  }
+
+  let synced = 0;
+  let changedEvents = 0;
+  let failed = 0;
+
+  for (const sub of candidates) {
+    // 非 forceAll 時先以資料庫條件原子搶佔同步權，避免多家人同時開啟頁面重複抓 Google
+    if (!forceAll) {
+      const claimTime = new Date();
+      const claimed = await prisma.calendarSubscription.updateMany({
+        where: {
+          id: sub.id,
+          OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: cutoff } }],
+        },
+        data: { lastSyncedAt: claimTime },
+      });
+      if (claimed.count === 0) {
+        continue;
+      }
+    }
+
+    try {
+      const res = await syncSubscriptionWithDedup(sub.id);
+      synced += 1;
+      changedEvents += res.created + res.updated + res.deleted;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return {
+    checked: candidates.length,
+    synced,
+    changedEvents,
+    hasChanges: changedEvents > 0,
+    failed,
+  };
 }
