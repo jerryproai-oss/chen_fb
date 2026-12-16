@@ -12,6 +12,15 @@
 .editBtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-card); color: var(--color-text); font-size: var(--font-size-sm); font-weight: 500; cursor: pointer; transition: all 0.15s; }
 .editBtn:hover { border-color: var(--color-primary); color: var(--color-primary); }
 
+.deleteBtnHeader { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 1px solid rgba(229, 57, 53, 0.45); border-radius: var(--radius-full); background: var(--color-card); color: #e53935; font-size: var(--font-size-sm); font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.deleteBtnHeader:hover { background: #e53935; color: #fff; border-color: #e53935; }
+.deleteBtnHeader:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.vehicleTabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: var(--space-sm); }
+.vehicleTab { padding: 6px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-card); color: var(--color-text-secondary); font-size: var(--font-size-xs); font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.vehicleTab:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.vehicleTabActive { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 600; }
+
 .loading { text-align: center; padding: var(--space-xl); color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 
 /* ── Vehicle Card ─────────────────────────────────────────────── */
@@ -64,6 +73,7 @@
 .modalClose:hover { background: var(--color-bg); }
 .modalBody { padding: var(--space-md); }
 .modalFooter { display: flex; gap: var(--space-sm); justify-content: flex-end; padding: var(--space-md); border-top: 1px solid var(--color-border-light); position: sticky; bottom: 0; background: var(--color-card); }
+.modalFooterSplit { justify-content: space-between; align-items: center; flex-wrap: wrap; }
 
 .errorMsg { color: #e53935; font-size: 13px; margin-bottom: 12px; padding: 8px; border-radius: 8px; background: rgba(229, 57, 53, 0.08); }
 
@@ -78,6 +88,9 @@
 .btnSave { padding: 8px 20px; border: none; border-radius: var(--radius-full); background: var(--color-primary); color: #fff; font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
 .btnSave:hover { opacity: 0.9; }
 .btnSave:disabled { opacity: 0.5; cursor: not-allowed; }
+.btnDanger { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: 1px solid #e53935; border-radius: var(--radius-full); background: transparent; color: #e53935; font-size: var(--font-size-sm); font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.btnDanger:hover { background: #e53935; color: #fff; }
+.btnDanger:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Responsive ───────────────────────────────────────────────── */
 

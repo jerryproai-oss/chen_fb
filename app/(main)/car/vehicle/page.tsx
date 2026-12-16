@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { X, ArrowLeft, Pencil, Plus } from 'lucide-react';
+import { X, ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { VehicleInfo } from '@/lib/car/types';
 import styles from './page.module.css';
 import HelpGuide from '@/components/ui/HelpGuide';
@@ -41,11 +41,13 @@ interface EditForm {
 }
 
 export default function VehiclePage() {
-  const [vehicle, setVehicle] = useState<VehicleInfo | null>(null);
+  const [vehicles, setVehicles] = useState<VehicleInfo[]>([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState<EditForm>({
     name: '', brand: '', model: '', plateNumber: '',
     purchaseDate: '', warrantyEnd: '', insuranceEnd: '',
@@ -63,9 +65,13 @@ export default function VehiclePage() {
       ]);
       if (vRes.ok) {
         const vData = await vRes.json();
-        const vehicles = vData.vehicles || [];
-        const active = vehicles.find((v: VehicleInfo) => v.isActive) || vehicles[0] || null;
-        setVehicle(active);
+        const list: VehicleInfo[] = vData.vehicles || [];
+        setVehicles(list);
+        setSelectedVehicleId((prev) => {
+          if (prev && list.some((v) => v.id === prev)) return prev;
+          const active = list.find((v) => v.isActive) || list[0] || null;
+          return active ? active.id : null;
+        });
       }
       if (uRes.ok) {
         const uData = await uRes.json();
@@ -73,6 +79,8 @@ export default function VehiclePage() {
       }
     } catch { /* ignore */ }
   }, []);
+
+  const vehicle = vehicles.find((v) => v.id === selectedVehicleId) || vehicles[0] || null;
 
   useEffect(() => {
     setLoading(true);
@@ -124,6 +132,10 @@ export default function VehiclePage() {
         setError(data.error || '新增失敗');
         return;
       }
+      const createdData = await res.json().catch(() => null);
+      if (createdData?.vehicle?.id) {
+        setSelectedVehicleId(createdData.vehicle.id);
+      }
       setShowCreate(false);
       fetchVehicle();
     } catch {
@@ -156,6 +168,10 @@ export default function VehiclePage() {
 
   const handleSave = async () => {
     if (!vehicle) return;
+    if (!form.name.trim() || !form.brand.trim() || !form.model.trim() || !form.plateNumber.trim()) {
+      setError('名稱、品牌、車型、車牌為必填');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -164,16 +180,16 @@ export default function VehiclePage() {
         brand: form.brand.trim(),
         model: form.model.trim(),
         plateNumber: form.plateNumber.trim(),
+        purchaseDate: form.purchaseDate || null,
+        warrantyEnd: form.warrantyEnd || null,
+        insuranceEnd: form.insuranceEnd || null,
+        nextMaintenanceDate: form.nextMaintenanceDate || null,
+        nextMaintenanceMileage: form.nextMaintenanceMileage ? parseInt(form.nextMaintenanceMileage, 10) : null,
+        currentMileage: form.currentMileage ? parseInt(form.currentMileage, 10) : null,
+        color: form.color.trim() || null,
+        vin: form.vin.trim() || null,
+        note: form.note.trim() || null,
       };
-      if (form.purchaseDate) body.purchaseDate = form.purchaseDate;
-      if (form.warrantyEnd) body.warrantyEnd = form.warrantyEnd;
-      if (form.insuranceEnd) body.insuranceEnd = form.insuranceEnd;
-      if (form.nextMaintenanceDate) body.nextMaintenanceDate = form.nextMaintenanceDate;
-      if (form.nextMaintenanceMileage) body.nextMaintenanceMileage = parseInt(form.nextMaintenanceMileage);
-      if (form.currentMileage) body.currentMileage = parseInt(form.currentMileage);
-      if (form.color) body.color = form.color.trim();
-      if (form.vin) body.vin = form.vin.trim();
-      body.note = form.note.trim() || null;
 
       const res = await fetch(`/api/car/vehicles/${vehicle.id}`, {
         method: 'PATCH',
@@ -191,6 +207,36 @@ export default function VehiclePage() {
       setError('網路錯誤');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteVehicle = async () => {
+    if (!vehicle || !isAdmin) return;
+    if (
+      !confirm(
+        `確定要刪除（停用）車輛「${vehicle.name} (${vehicle.plateNumber})」嗎？\n停用後將不再顯示於車輛列表，既有的歷史預約、加油與保養紀錄仍會保留。`,
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/car/vehicles/${vehicle.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || '刪除車輛失敗');
+        return;
+      }
+      setShowEdit(false);
+      setSelectedVehicleId(null);
+      await fetchVehicle();
+    } catch {
+      setError('網路錯誤');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -308,17 +354,45 @@ export default function VehiclePage() {
         <div className={styles.headerRow}>
           <h1 className={styles.pageTitle}>🚙 車輛資訊 <HelpGuide content={carVehicleHelp} /></h1>
           {isAdmin && (
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button type="button" className={styles.editBtn} onClick={openCreate}>
                 <Plus size={14} /> 新增車輛
               </button>
               <button type="button" className={styles.editBtn} onClick={openEdit}>
                 <Pencil size={14} /> 編輯
               </button>
+              <button
+                type="button"
+                className={styles.deleteBtnHeader}
+                onClick={handleDeleteVehicle}
+                disabled={deleting}
+              >
+                <Trash2 size={14} /> {deleting ? '刪除中...' : '刪除'}
+              </button>
             </div>
           )}
         </div>
+        {vehicles.length > 1 && (
+          <div className={styles.vehicleTabs} role="tablist" aria-label="切換車輛">
+            {vehicles.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={v.id === vehicle.id}
+                className={`${styles.vehicleTab} ${v.id === vehicle.id ? styles.vehicleTabActive : ''}`}
+                onClick={() => setSelectedVehicleId(v.id)}
+              >
+                {v.name}（{v.plateNumber}）
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {error && !showEdit && !showCreate && (
+        <div className={styles.errorMsg}>{error}</div>
+      )}
 
       {/* Vehicle Card */}
       <div className={styles.vehicleCard}>
@@ -484,11 +558,25 @@ export default function VehiclePage() {
                   onChange={e => setForm({ ...form, note: e.target.value })} />
               </div>
             </div>
-            <div className={styles.modalFooter}>
-              <button type="button" className={styles.btnCancel} onClick={() => setShowEdit(false)}>取消</button>
-              <button type="button" className={styles.btnSave} onClick={handleSave} disabled={saving}>
-                {saving ? '儲存中...' : '儲存'}
-              </button>
+            <div className={`${styles.modalFooter} ${styles.modalFooterSplit}`}>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className={styles.btnDanger}
+                  onClick={handleDeleteVehicle}
+                  disabled={saving || deleting}
+                >
+                  <Trash2 size={14} /> {deleting ? '刪除中...' : '刪除車輛'}
+                </button>
+              ) : (
+                <div />
+              )}
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button type="button" className={styles.btnCancel} onClick={() => setShowEdit(false)}>取消</button>
+                <button type="button" className={styles.btnSave} onClick={handleSave} disabled={saving || deleting}>
+                  {saving ? '儲存中...' : '儲存'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
