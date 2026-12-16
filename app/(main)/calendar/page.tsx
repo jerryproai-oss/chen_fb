@@ -590,10 +590,18 @@ export default function CalendarPage() {
         const segEndInfo = dateToCol.get(segEndDate);
         if (!segStartInfo || !segEndInfo) continue;
 
+        const span = segEndInfo.col - segStartInfo.col + 1;
+        if (span === 1) {
+          // 該週僅佔單格的跨日事件段，併入單日列以支援同色同行分割且免佔整週空列
+          if (!singleMap[segStartDate]) singleMap[segStartDate] = [];
+          singleMap[segStartDate].push(ev);
+          continue;
+        }
+
         segMap[wi].push({
           event: ev,
           startCol: segStartInfo.col,
-          span: segEndInfo.col - segStartInfo.col + 1,
+          span,
           isStart: segStartDate === evStart,
           isEnd: segEndDate === evEnd,
           row: 0, // 稍後分配
@@ -630,13 +638,20 @@ export default function CalendarPage() {
     return { weekSegments: segMap, singleEventsByDate: singleMap, multiDayEvents };
   }, [events, weeks]);
 
-  // 取得某日期的所有事件（含跨日事件），用於 tooltip
+  // 取得某日期的所有事件（含跨日事件並去重），用於 tooltip 與日期圖示
   const getAllEventsForDate = useCallback((date: string) => {
     const singles = singleEventsByDate[date] || [];
     const multis = multiDayEvents.filter(ev => {
       return date >= ev.eventDate && date <= (ev.endDate || ev.eventDate);
     });
-    return [...multis, ...singles];
+    const seen = new Set<string>();
+    const combined: FamilyEventItem[] = [];
+    for (const ev of [...multis, ...singles]) {
+      if (seen.has(ev.id)) continue;
+      seen.add(ev.id);
+      combined.push(ev);
+    }
+    return combined;
   }, [singleEventsByDate, multiDayEvents]);
 
   const dayEvents = eventsByDate[selectedDate] || [];
