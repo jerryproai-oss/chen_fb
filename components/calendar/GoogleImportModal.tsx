@@ -26,6 +26,7 @@ interface PreviewEventItem {
 }
 
 const SUBSCRIPTION_COLORS = [
+  '#D50000', // 番茄紅
   '#4285F4', // Google 藍
   '#0B8043', // 羅勒綠
   '#E67C73', // 珊瑚紅
