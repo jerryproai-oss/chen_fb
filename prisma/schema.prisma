@@ -171,6 +171,7 @@ model User {
   notifyActs    Notification[]   @relation("notificationActor")
   albums        Album[]
   familyEvents  FamilyEvent[]
+  calendarSubscriptions CalendarSubscription[]
   stories       Story[]
   vaultPin      VaultPin?
   vaultItems    VaultItem[]
@@ -508,32 +509,59 @@ model AlbumItem {
 
 // ── Phase 6: 家庭行事曆 ───────────────────────────────────
 
-model FamilyEvent {
-  id              String    @id @default(uuid()) @db.Uuid
-  authorId        String    @map("author_id") @db.Uuid
-  title           String
-  description     String?
-  eventDate       DateTime  @map("event_date") @db.Date    // 開始日期
-  endDate         DateTime? @map("end_date") @db.Date      // 結束日期（跨天事件）
-  eventTime       String?   @map("event_time")             // 開始時間 (HH:mm)
-  endTime         String?   @map("end_time")               // 結束時間 (HH:mm)
-  isAllDay        Boolean   @default(true) @map("is_all_day")
-  color           String?   @default("#5a7a5a")            // 事件顏色
-  location        String?                                   // 地點
-  isRecurring     Boolean   @default(false) @map("is_recurring")
-  recurringType   String?   @map("recurring_type")         // YEARLY, MONTHLY, WEEKLY, DAILY
-  recurringEndDate DateTime? @map("recurring_end_date") @db.Date  // 循環結束日期
-  needsCar        Boolean   @default(false) @map("needs_car")      // 🚗 需要用車
-  carStartTime    String?   @map("car_start_time")                 // 用車開始時間 (HH:mm)
-  carEndTime      String?   @map("car_end_time")                   // 用車結束時間 (HH:mm)
-  isImportant     Boolean   @default(false) @map("is_important")   // ⭐ 重要行程
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+model CalendarSubscription {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  name           String
+  icsUrl         String    @map("ics_url")
+  color          String    @default("#4285F4")
+  isShared       Boolean   @default(true) @map("is_shared")
+  lastSyncedAt   DateTime? @map("last_synced_at")
+  lastSyncStatus String?   @map("last_sync_status") // SUCCESS | ERROR
+  lastSyncError  String?   @map("last_sync_error")
+  lastEventCount Int       @default(0) @map("last_event_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events FamilyEvent[]
+
+  @@index([userId])
+  @@map("calendar_subscriptions")
+}
+
+model FamilyEvent {
+  id               String    @id @default(uuid()) @db.Uuid
+  authorId         String    @map("author_id") @db.Uuid
+  subscriptionId   String?   @map("subscription_id") @db.Uuid
+  externalUid      String?   @map("external_uid")
+  title            String
+  description      String?
+  eventDate        DateTime  @map("event_date") @db.Date    // 開始日期
+  endDate          DateTime? @map("end_date") @db.Date      // 結束日期（跨天事件）
+  eventTime        String?   @map("event_time")             // 開始時間 (HH:mm)
+  endTime          String?   @map("end_time")               // 結束時間 (HH:mm)
+  isAllDay         Boolean   @default(true) @map("is_all_day")
+  color            String?   @default("#5a7a5a")            // 事件顏色
+  location         String?                                   // 地點
+  isRecurring      Boolean   @default(false) @map("is_recurring")
+  recurringType    String?   @map("recurring_type")         // YEARLY, MONTHLY, WEEKLY, DAILY
+  recurringEndDate DateTime? @map("recurring_end_date") @db.Date  // 循環結束日期
+  needsCar         Boolean   @default(false) @map("needs_car")      // 🚗 需要用車
+  carStartTime     String?   @map("car_start_time")                 // 用車開始時間 (HH:mm)
+  carEndTime       String?   @map("car_end_time")                   // 用車結束時間 (HH:mm)
+  isImportant      Boolean   @default(false) @map("is_important")   // ⭐ 重要行程
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  author       User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  subscription CalendarSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
   @@index([authorId])
   @@index([eventDate])
+  @@index([subscriptionId])
+  @@index([authorId, externalUid])
+  @@index([subscriptionId, externalUid])
   @@map("family_events")
 }
 

@@ -136,6 +136,12 @@ export const calendarHelp: HelpContent = {
       title: '地點導航',
       description: '事件可填寫地點，輸入後旁邊會出現地圖按鈕，點擊即可開啟 Google Maps 查看位置或導航。',
     },
+    {
+      icon: '🔗',
+      title: 'Google 行事曆匯入／訂閱',
+      description: '點擊右上角「Google 匯入 / 訂閱」可貼上 Google 行事曆的 iCal 私密位址持續單向同步，或上傳匯出的 .ics 檔案一次匯入為家庭行程。',
+      tips: ['訂閱可設定「家庭共用」或「僅自己可見」，私密網址僅後端安全保存不會外洩'],
+    },
   ],
   generalTips: [
     '桌面版採雙欄佈局：左側日曆、右側事件列表',

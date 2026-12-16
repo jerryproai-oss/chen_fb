@@ -277,6 +277,24 @@ export interface FamilyEventItem {
   carStartTime: string | null;  // 用車開始時間 "HH:mm"
   carEndTime: string | null;    // 用車結束時間 "HH:mm"
   isImportant: boolean;
+  subscriptionId?: string | null;
+  subscriptionName?: string | null;
+}
+
+export interface CalendarSubscriptionItem {
+  id: string;
+  userId: string;
+  userName: string;
+  name: string;
+  maskedUrl: string;
+  color: string;
+  isShared: boolean;
+  isOwner: boolean;
+  lastSyncedAt: string | null;
+  lastSyncStatus: string | null;
+  lastSyncError: string | null;
+  lastEventCount: number;
+  createdAt: string;
 }
 
 // ── 生日 ──────────────────────────────────────────────────────

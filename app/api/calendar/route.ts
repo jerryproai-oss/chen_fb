@@ -14,6 +14,8 @@ function formatEvent(ev: {
   id: string;
   authorId: string;
   author: { displayName: string; avatarUrl: string | null; calendarColor?: string | null };
+  subscriptionId?: string | null;
+  subscription?: { id: string; name: string } | null;
   title: string;
   description: string | null;
   eventDate: Date;
@@ -55,6 +57,8 @@ function formatEvent(ev: {
     carStartTime: ev.carStartTime,
     carEndTime: ev.carEndTime,
     isImportant: ev.isImportant,
+    subscriptionId: ev.subscriptionId ?? null,
+    subscriptionName: ev.subscription?.name ?? null,
   };
 }
 
@@ -67,7 +71,7 @@ function pad2(n: number): string {
  *
  * 取得指定年月的家庭事件（包含當月事件與循環事件）
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withAuth(async ({ user }, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const now = new Date();
   const yearParam = searchParams.get('year');
@@ -87,7 +91,19 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
   const startOfMonth = new Date(Date.UTC(targetYear, targetMonth - 1, 1));
   const endOfMonth = new Date(Date.UTC(targetYear, targetMonth, 0, 23, 59, 59, 999));
 
-  const authorInclude = { author: { select: { displayName: true, avatarUrl: true, calendarColor: true } } };
+  const eventInclude = {
+    author: { select: { displayName: true, avatarUrl: true, calendarColor: true } },
+    subscription: { select: { id: true, name: true } },
+  };
+
+  // 非訂閱事件全員可見；私人訂閱 (isShared=false) 僅訂閱建立者可見
+  const visibilityWhere = {
+    OR: [
+      { subscriptionId: null },
+      { subscription: { isShared: true } },
+      { subscription: { userId: user.id } },
+    ],
+  };
 
   try {
     const [rangeEvents, recurringEvents, carBookings] = await Promise.all([
@@ -95,23 +111,31 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
       prisma.familyEvent.findMany({
         where: {
           isRecurring: false,
-          OR: [
-            // 事件開始日在當月
-            { eventDate: { gte: startOfMonth, lte: endOfMonth } },
-            // 跨天事件：開始日在當月之前 但 結束日在當月或之後
+          AND: [
+            visibilityWhere,
             {
-              endDate: { gte: startOfMonth },
-              eventDate: { lte: endOfMonth },
+              OR: [
+                // 事件開始日在當月
+                { eventDate: { gte: startOfMonth, lte: endOfMonth } },
+                // 跨天事件：開始日在當月之前 但 結束日在當月或之後
+                {
+                  endDate: { gte: startOfMonth },
+                  eventDate: { lte: endOfMonth },
+                },
+              ],
             },
           ],
         },
-        include: authorInclude,
+        include: eventInclude,
         orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
       }),
       // 2) 循環事件
       prisma.familyEvent.findMany({
-        where: { isRecurring: true },
-        include: authorInclude,
+        where: {
+          isRecurring: true,
+          ...visibilityWhere,
+        },
+        include: eventInclude,
         orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
       }),
       // 3) 用車預約（CarBooking）— 合併到行事曆顯示

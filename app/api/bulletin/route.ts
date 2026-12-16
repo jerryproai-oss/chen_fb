@@ -8,7 +8,7 @@ import type { FamilyEventItem } from '@/lib/types';
  *
  * 取得未來 N 天內所有重要行程 + 用車排程（含 CarBooking 預約），彙整為首頁資料
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withAuth(async ({ user }, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const daysParam = searchParams.get('days');
   const days = daysParam ? Math.min(Math.max(parseInt(daysParam, 10), 1), 366) : 14;
@@ -20,21 +20,37 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
   futureDate.setUTCDate(futureDate.getUTCDate() + days);
 
   try {
-    // ── 1. 行事曆事件（重要 / 需用車）──────────────────────────
+    // ── 1. 行事曆事件（重要 / 需用車，並過濾他人私人訂閱）────────
     const events = await prisma.familyEvent.findMany({
       where: {
-        OR: [
-          { needsCar: true },
-          { isImportant: true },
+        AND: [
+          {
+            OR: [
+              { needsCar: true },
+              { isImportant: true },
+            ],
+          },
+          {
+            OR: [
+              { subscriptionId: null },
+              { subscription: { isShared: true } },
+              { subscription: { userId: user.id } },
+            ],
+          },
+          {
+            eventDate: {
+              gte: todayUTC,
+              lte: futureDate,
+            },
+          },
         ],
-        eventDate: {
-          gte: todayUTC,
-          lte: futureDate,
-        },
       },
       include: {
         author: {
           select: { displayName: true, avatarUrl: true, calendarColor: true },
+        },
+        subscription: {
+          select: { id: true, name: true },
         },
       },
       orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
@@ -57,7 +73,11 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
       recurringType: ev.recurringType,
       recurringEndDate: ev.recurringEndDate ? ev.recurringEndDate.toISOString().split('T')[0] : null,
       needsCar: ev.needsCar,
+      carStartTime: ev.carStartTime,
+      carEndTime: ev.carEndTime,
       isImportant: ev.isImportant,
+      subscriptionId: ev.subscriptionId ?? null,
+      subscriptionName: ev.subscription?.name ?? null,
     });
 
     const formattedEvents = events.map(formatEvent);
@@ -112,6 +132,8 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
         recurringType: null,
         recurringEndDate: null,
         needsCar: true,
+        carStartTime: null,
+        carEndTime: null,
         isImportant: false,
       };
     });

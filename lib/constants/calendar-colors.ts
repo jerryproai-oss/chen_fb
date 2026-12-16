@@ -109,6 +109,7 @@ export function getEventDisplayColor(event: {
   id?: string;
   color?: string | null;
   authorCalendarColor?: string | null;
+  subscriptionId?: string | null;
 }): string {
   // 1. 用車事件 → 固定色
   if (event.needsCar) return CAR_EVENT_COLOR;
@@ -118,12 +119,17 @@ export function getEventDisplayColor(event: {
     return event.color || HOLIDAY_COLORS.holiday;
   }
 
-  // 3. 作者個人色
+  // 3. 外部訂閱行事曆 → 使用訂閱設定的代表色
+  if (event.subscriptionId && event.color) {
+    return event.color;
+  }
+
+  // 4. 作者個人色
   if (event.authorCalendarColor) return event.authorCalendarColor;
 
-  // 4. 事件自帶色（向下相容）
+  // 5. 事件自帶色（向下相容）
   if (event.color) return event.color;
 
-  // 5. 預設色
+  // 6. 預設色
   return DEFAULT_USER_COLOR;
 }

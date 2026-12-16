@@ -94,6 +94,13 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     return NextResponse.json({ error: '只有作者可以編輯此事件（管理員可編輯用車事件）' }, { status: 403 });
   }
 
+  if (existing.subscriptionId) {
+    return NextResponse.json(
+      { error: '此事件來自 Google 訂閱同步，請於 Google 行事曆修改內容或於「Google 訂閱」管理移除' },
+      { status: 400 },
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -364,6 +371,13 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
       outcome: Outcomes.DENIED,
     });
     return NextResponse.json({ error: '只有作者可以刪除此事件（管理員可刪除用車事件）' }, { status: 403 });
+  }
+
+  if (existing.subscriptionId) {
+    return NextResponse.json(
+      { error: '此事件來自 Google 訂閱同步，無法單筆刪除（請至「Google 訂閱」移除該訂閱或於 Google 端刪除）' },
+      { status: 400 },
+    );
   }
 
   try {

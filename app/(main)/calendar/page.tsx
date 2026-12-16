@@ -15,6 +15,7 @@ import {
   MapPin,
   Car,
   Star,
+  Link2,
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import { solarToLunar, getDayInfo } from '@/lib/lunar';
@@ -24,6 +25,7 @@ import HelpGuide from '@/components/ui/HelpGuide';
 import WeatherWidget from '@/components/WeatherWidget';
 import { calendarHelp } from '@/lib/constants/help-content';
 import CarManagementPanel from '@/components/car/CarManagementPanel';
+import GoogleImportModal from '@/components/calendar/GoogleImportModal';
 import styles from './page.module.css';
 
 // ── 常數 ────────────────────────────────────────────────────
@@ -138,14 +140,17 @@ export default function CalendarPage() {
   // 管理員變更用車帳號
   const [formAuthorId, setFormAuthorId] = useState('');
   const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string }>>([]);
+  // Google 匯入/訂閱 Modal
+  const [showGoogleImport, setShowGoogleImport] = useState(false);
 
-  /** 取得事件的顯示顏色（用車→固定色 / 假日→依類型 / 一般→作者色） */
+  /** 取得事件的顯示顏色（用車→固定色 / 假日→依類型 / 訂閱→訂閱色 / 一般→作者色） */
   const evColor = useCallback((ev: FamilyEventItem): string => {
     return getEventDisplayColor({
       needsCar: ev.needsCar,
       id: ev.id,
       color: ev.color,
       authorCalendarColor: ev.author?.calendarColor,
+      subscriptionId: ev.subscriptionId,
     });
   }, []);
 
@@ -275,8 +280,13 @@ export default function CalendarPage() {
   }
 
   function handleOpenEditModal(event: FamilyEventItem) {
-    // CarBooking 事件不走 FamilyEvent 編輯流程
-    if (event.id.startsWith('carbooking_')) return;
+    // CarBooking 或國定假日事件不走 FamilyEvent 編輯流程
+    if (event.id.startsWith('carbooking_') || event.id.startsWith('holiday_')) return;
+    // Google 訂閱鏡像事件請於 Google 訂閱管理視窗操作
+    if (event.subscriptionId) {
+      setShowGoogleImport(true);
+      return;
+    }
     const realId = event.id.split('_')[0];
     setEditingEvent({ ...event, id: realId });
     setFormTitle(event.title);
@@ -588,8 +598,19 @@ export default function CalendarPage() {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h1 className={styles.pageTitle}>家庭行事曆 <HelpGuide content={calendarHelp} /></h1>
-        <p className={styles.pageSubtitle}>掌握家人的重要日子與行程安排</p>
+        <div className={styles.headerTopRow}>
+          <div>
+            <h1 className={styles.pageTitle}>家庭行事曆 <HelpGuide content={calendarHelp} /></h1>
+            <p className={styles.pageSubtitle}>掌握家人的重要日子與行程安排</p>
+          </div>
+          <button
+            type="button"
+            className={styles.googleImportBtn}
+            onClick={() => setShowGoogleImport(true)}
+          >
+            <Link2 size={15} /> Google 匯入 / 訂閱
+          </button>
+        </div>
       </div>
 
       {/* ── 頂部控制列 ─────────────────────────────────────── */}
@@ -1514,6 +1535,12 @@ export default function CalendarPage() {
           </div>
         </div>
       )}
+      {/* ── Google 行事曆匯入 / 訂閱 Modal ─────────────────── */}
+      <GoogleImportModal
+        isOpen={showGoogleImport}
+        onClose={() => setShowGoogleImport(false)}
+        onSynced={() => void fetchMonthEvents(currentYear, currentMonth)}
+      />
     </div>
   );
 }
@@ -1606,12 +1633,13 @@ function EventsSection({
           {events.map((event) => {
             const isOwner = currentUser && currentUser.id === event.authorId;
             const isAdmin = currentUser && currentUser.role === 'ADMIN';
-            const canEdit = isOwner || (isAdmin && event.needsCar);
+            const isSubscriptionEvent = Boolean(event.subscriptionId);
+            const canEdit = !isSubscriptionEvent && (isOwner || (isAdmin && event.needsCar));
             return (
               <div
                 key={event.id}
                 className={styles.eventCard}
-                style={{ borderLeftColor: getEventDisplayColor({ needsCar: event.needsCar, id: event.id, color: event.color, authorCalendarColor: event.author?.calendarColor }) }}
+                style={{ borderLeftColor: getEventDisplayColor({ needsCar: event.needsCar, id: event.id, color: event.color, authorCalendarColor: event.author?.calendarColor, subscriptionId: event.subscriptionId }) }}
               >
                 <div className={styles.eventMetaRow}>
                   <div className={styles.eventBadges}>
@@ -1651,6 +1679,12 @@ function EventsSection({
                       <span className={styles.importantBadge}>
                         <Star size={12} />
                         重要
+                      </span>
+                    )}
+                    {event.subscriptionName && (
+                      <span className={styles.googleSourceBadge}>
+                        <Link2 size={11} />
+                        Google：{event.subscriptionName}
                       </span>
                     )}
                   </div>
