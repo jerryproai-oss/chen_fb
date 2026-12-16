@@ -22,6 +22,7 @@ import {
   Share2,
   LayoutGrid,
   Wallet,
+  BookUser,
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import ImageLightbox from '@/components/ui/ImageLightbox';
@@ -456,6 +457,16 @@ export default function ProfilePage() {
         )}
 
         {/* 📚 更多功能 */}
+        <Link href="/contacts" className={styles.menuItem}>
+          <span className={styles.menuItemIcon}>
+            <BookUser size={18} />
+          </span>
+          <span className={styles.menuItemLabel}>通訊錄</span>
+          <span className={styles.menuItemArrow}>
+            <ChevronRight size={18} />
+          </span>
+        </Link>
+
         <Link href="/almanac" className={styles.menuItem}>
           <span className={styles.menuItemIcon}>
             <Moon size={18} />

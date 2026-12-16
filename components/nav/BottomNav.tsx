@@ -10,7 +10,7 @@ import {
   Calendar,
   PenSquare,
   MoreHorizontal,
-  BookUser,
+  Car,
   StickyNote,
   Moon,
   FileText,
@@ -35,7 +35,7 @@ const MAIN_ITEMS = [
 
 /** 「更多」選單內的功能 */
 const MORE_ITEMS = [
-  { href: '/contacts', label: '通訊錄', icon: BookUser },
+  { href: '/car', label: '車輛管理', icon: Car },
   { href: '/notes', label: '記事本', icon: StickyNote },
   { href: '/kanban', label: '看板', icon: LayoutGrid },
   { href: '/expenses', label: '記帳本', icon: Wallet },

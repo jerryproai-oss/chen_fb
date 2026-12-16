@@ -28,24 +28,235 @@
   margin-top: var(--space-xs);
 }
 
-/* ── Quick Share 入口連結 ─────────────────────────────────── */
+/* ── 最新快捷分享預覽區 ─────────────────────────────────────── */
 
-.quickShareLink {
-  display: block;
-  padding: 10px 16px;
-  background: rgba(90, 122, 90, 0.08);
-  border: 1px solid rgba(90, 122, 90, 0.2);
-  border-radius: 10px;
-  color: var(--color-primary, #5a7a5a);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  text-decoration: none;
+.quickShareSection {
   margin-bottom: var(--space-md);
-  transition: background 0.2s;
+  padding: 12px 14px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-.quickShareLink:hover {
-  background: rgba(90, 122, 90, 0.15);
+.quickShareHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: 10px;
+}
+
+.quickShareTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.quickShareTitle svg {
+  color: var(--color-primary);
+}
+
+.quickShareMoreLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(90, 122, 90, 0.08);
+  transition: background var(--transition-fast);
+}
+
+.quickShareMoreLink:hover {
+  background: rgba(90, 122, 90, 0.16);
+}
+
+.quickShareEmpty {
+  display: block;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(90, 122, 90, 0.06);
+  border: 1px dashed rgba(90, 122, 90, 0.25);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-decoration: none;
+  transition: background var(--transition-fast);
+}
+
+.quickShareEmpty:hover {
+  background: rgba(90, 122, 90, 0.12);
+  color: var(--color-primary);
+}
+
+.quickShareList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quickShareCard {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg);
+  transition: border-color var(--transition-fast);
+}
+
+.quickShareCard:hover {
+  border-color: rgba(90, 122, 90, 0.45);
+}
+
+.quickShareCardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.quickShareBadges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.shareTypeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.shareTypeLink {
+  background: rgba(21, 101, 192, 0.12);
+  color: #1565c0;
+}
+
+.shareTypeLocation {
+  background: rgba(46, 125, 50, 0.12);
+  color: #2e7d32;
+}
+
+.shareTypeMemo {
+  background: rgba(212, 160, 23, 0.16);
+  color: #a17408;
+}
+
+.shareCategoryBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(90, 122, 90, 0.1);
+  color: var(--color-text-secondary);
+}
+
+.sharePrivateBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(120, 120, 120, 0.12);
+  color: var(--color-text-secondary);
+}
+
+.quickShareMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.quickShareCardBody {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.quickShareContentLink {
+  flex: 1 1 200px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.quickShareItemTitle {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.quickShareItemSub {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quickShareActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quickShareActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(21, 101, 192, 0.25);
+  background: rgba(21, 101, 192, 0.08);
+  color: #1565c0;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--transition-fast);
+}
+
+.quickShareActionBtn:hover {
+  background: rgba(21, 101, 192, 0.16);
+}
+
+.quickShareNavBtn {
+  border-color: rgba(46, 125, 50, 0.25);
+  background: rgba(46, 125, 50, 0.08);
+  color: #2e7d32;
+}
+
+.quickShareNavBtn:hover {
+  background: rgba(46, 125, 50, 0.16);
 }
 
 /* ── Range Selector ───────────────────────────────────────── */

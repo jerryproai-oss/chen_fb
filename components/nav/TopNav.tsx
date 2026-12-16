@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, BookOpen, Users, Calendar, PenSquare, UserCircle, Search, Bell, BookUser } from 'lucide-react';
+import { Home, BookOpen, Users, Calendar, PenSquare, UserCircle, Search, Bell, Car } from 'lucide-react';
 import styles from './TopNav.module.css';
 
 const LINKS = [
@@ -11,7 +11,7 @@ const LINKS = [
   { href: '/journal', label: '生活手札', icon: BookOpen },
   { href: '/family', label: '家庭動態', icon: Users },
   { href: '/calendar', label: '行事曆', icon: Calendar },
-  { href: '/contacts', label: '通訊錄', icon: BookUser },
+  { href: '/car', label: '車輛管理', icon: Car },
   { href: '/profile', label: '我的', icon: UserCircle },
 ] as const;
 

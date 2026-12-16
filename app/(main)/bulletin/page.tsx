@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Home, Car, Star, AlertTriangle, Plus, Calendar } from 'lucide-react';
+import { Home, Car, Star, AlertTriangle, Plus, Calendar, Pin, ExternalLink, MapPin, Lock, ArrowRight } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import { getEventDisplayColor } from '@/lib/constants/calendar-colors';
 import type { FamilyEventItem } from '@/lib/types';
@@ -50,13 +50,77 @@ function isToday(dateStr: string): boolean {
   return dateStr === today;
 }
 
+function isSafeHttpUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function getHostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  if (Number.isNaN(diffMs) || diffMs < 60_000) return '剛剛';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return `${mins} 分鐘前`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} 小時前`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} 天前`;
+  const d = new Date(dateStr);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function buildMapsUrl(mapUrl: string | null, query: string): string {
+  if (isSafeHttpUrl(mapUrl)) return mapUrl;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 // ── 主頁面 ──────────────────────────────────────────────────
+
+interface QuickSharePreviewItem {
+  id: string;
+  type: 'LINK' | 'LOCATION' | 'MEMO';
+  content: string;
+  title: string | null;
+  description: string | null;
+  mapUrl: string | null;
+  memo: string | null;
+  linkUrl: string | null;
+  linkTitle: string | null;
+  locationAddress: string | null;
+  locationName: string | null;
+  locationMapUrl: string | null;
+  visibility: 'FAMILY' | 'PRIVATE';
+  createdAt: string;
+  author: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  categoryRef: {
+    id: string;
+    name: string;
+    emoji: string;
+  } | null;
+}
 
 interface BulletinData {
   events: FamilyEventItem[];
   importantEvents: FamilyEventItem[];
   carSchedule: FamilyEventItem[];
   carConflicts: Array<{ date: string; events: FamilyEventItem[] }>;
+  latestQuickShares?: QuickSharePreviewItem[];
 }
 
 export default function BulletinPage() {
@@ -147,10 +211,131 @@ export default function BulletinPage() {
         </p>
       </div>
 
-      {/* 快捷分享入口 */}
-      <Link href="/shares" className={styles.quickShareLink}>
-        📌 快捷分享 — 分享網址、位置、備忘給家人
-      </Link>
+      {/* 最新快捷分享預覽（最新 2 則） */}
+      <section className={styles.quickShareSection} aria-label="最新快捷分享">
+        <div className={styles.quickShareHeader}>
+          <div className={styles.quickShareTitle}>
+            <Pin size={16} />
+            最新快捷分享
+          </div>
+          <Link href="/shares" className={styles.quickShareMoreLink}>
+            查看全部 / 新增
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+
+        {!data.latestQuickShares || data.latestQuickShares.length === 0 ? (
+          <Link href="/shares" className={styles.quickShareEmpty}>
+            尚無快捷分享，點擊分享網址、位置或備忘給家人 →
+          </Link>
+        ) : (
+          <div className={styles.quickShareList}>
+            {data.latestQuickShares.slice(0, 2).map((item) => {
+              const typeBadge =
+                item.type === 'LINK'
+                  ? { label: '🔗 網址', className: styles.shareTypeLink }
+                  : item.type === 'LOCATION'
+                    ? { label: '📍 位置', className: styles.shareTypeLocation }
+                    : { label: '📝 備忘', className: styles.shareTypeMemo };
+
+              const primaryTitle =
+                item.type === 'LINK'
+                  ? item.title || item.content
+                  : item.type === 'LOCATION'
+                    ? item.title || item.content
+                    : item.content;
+
+              const secondaryText =
+                item.type === 'LINK'
+                  ? [getHostname(item.content), item.memo].filter(Boolean).join(' · ')
+                  : item.type === 'LOCATION'
+                    ? item.description || (item.title ? item.content : item.memo) || ''
+                    : item.linkTitle || item.locationName || item.locationAddress || '';
+
+              const openUrl =
+                item.type === 'LINK' && isSafeHttpUrl(item.content)
+                  ? item.content
+                  : isSafeHttpUrl(item.linkUrl)
+                    ? item.linkUrl
+                    : null;
+
+              const navTarget =
+                item.type === 'LOCATION'
+                  ? buildMapsUrl(item.mapUrl, item.description || item.content)
+                  : item.locationAddress || item.locationMapUrl
+                    ? buildMapsUrl(item.locationMapUrl, item.locationAddress || item.locationName || '')
+                    : null;
+
+              return (
+                <div key={item.id} className={styles.quickShareCard}>
+                  <div className={styles.quickShareCardTop}>
+                    <div className={styles.quickShareBadges}>
+                      <span className={`${styles.shareTypeBadge} ${typeBadge.className}`}>
+                        {typeBadge.label}
+                      </span>
+                      {item.categoryRef && (
+                        <span className={styles.shareCategoryBadge}>
+                          {item.categoryRef.emoji} {item.categoryRef.name}
+                        </span>
+                      )}
+                      {item.visibility === 'PRIVATE' && (
+                        <span className={styles.sharePrivateBadge}>
+                          <Lock size={11} />
+                          私人
+                        </span>
+                      )}
+                    </div>
+                    <div className={styles.quickShareMeta}>
+                      <Avatar
+                        name={item.author.displayName}
+                        avatarUrl={item.author.avatarUrl}
+                        size="sm"
+                      />
+                      <span>{item.author.displayName}</span>
+                      <span>·</span>
+                      <span>{formatRelativeTime(item.createdAt)}</span>
+                    </div>
+                  </div>
+
+                  <div className={styles.quickShareCardBody}>
+                    <Link href="/shares" className={styles.quickShareContentLink}>
+                      <div className={styles.quickShareItemTitle}>{primaryTitle}</div>
+                      {secondaryText && (
+                        <div className={styles.quickShareItemSub}>{secondaryText}</div>
+                      )}
+                    </Link>
+
+                    <div className={styles.quickShareActions}>
+                      {openUrl && (
+                        <a
+                          href={openUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.quickShareActionBtn}
+                        >
+                          開啟
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                      {navTarget && (
+                        <a
+                          href={navTarget}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${styles.quickShareActionBtn} ${styles.quickShareNavBtn}`}
+                        >
+                          <MapPin size={12} />
+                          導航
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* 時間範圍選擇 */}
       <div className={styles.rangeSelector}>

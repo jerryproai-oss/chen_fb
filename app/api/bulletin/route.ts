@@ -158,11 +158,32 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
       .map(([date, evs]) => ({ date, events: evs! }))
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    // ── 4. 最新快捷分享（取最新 2 則，遵循可見度權限）──────────
+    const latestQuickShares = await prisma.quickShare.findMany({
+      where: {
+        OR: [
+          { visibility: 'FAMILY' },
+          { authorId: user.id },
+        ],
+      },
+      include: {
+        author: {
+          select: { id: true, displayName: true, avatarUrl: true },
+        },
+        categoryRef: {
+          select: { id: true, name: true, emoji: true },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      take: 2,
+    });
+
     return NextResponse.json({
       events: allItems,
       importantEvents,
       carSchedule,
       carConflicts,
+      latestQuickShares,
     });
   } catch (error) {
     console.error('[GET /api/bulletin] 查詢失敗:', error);
