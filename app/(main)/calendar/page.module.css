@@ -151,6 +151,7 @@
 .navControls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-xs);
 }
 
@@ -203,7 +204,8 @@
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-md);
   overflow: hidden;
-  align-self: flex-start;
+  align-self: center;
+  margin-left: var(--space-xs);
 }
 
 .viewTab {

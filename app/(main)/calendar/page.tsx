@@ -666,21 +666,21 @@ export default function CalendarPage() {
             <button type="button" className={styles.navBtn} onClick={() => navigate(1)} aria-label="下一頁">
               <ChevronRight size={20} />
             </button>
-          </div>
-        </div>
 
-        {/* 視圖切換 */}
-        <div className={styles.viewSwitcher}>
-          {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              className={`${styles.viewTab} ${viewMode === mode ? styles.viewTabActive : ''}`}
-              onClick={() => setViewMode(mode)}
-            >
-              {mode === 'month' ? '月' : mode === 'week' ? '週' : '日'}
-            </button>
-          ))}
+            {/* 視圖切換 */}
+            <div className={styles.viewSwitcher}>
+              {(['month', 'week', 'day'] as ViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`${styles.viewTab} ${viewMode === mode ? styles.viewTabActive : ''}`}
+                  onClick={() => setViewMode(mode)}
+                >
+                  {mode === 'month' ? '月' : mode === 'week' ? '週' : '日'}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
