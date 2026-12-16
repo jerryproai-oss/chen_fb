@@ -356,11 +356,11 @@
 
 .dayCell {
   position: relative;
-  min-height: 100px;
+  min-height: 136px;
   min-width: 0;
   border-right: 1px solid var(--color-border-light);
   border-bottom: 1px solid var(--color-border-light);
-  padding: 2px;
+  padding: 4px 3px 6px;
   cursor: pointer;
   background: var(--color-card);
   display: flex;
@@ -448,10 +448,9 @@
 .dayCellEvents {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   flex: 1;
-  overflow: hidden;
-  min-height: 0;
+  min-width: 0;
 }
 
 .eventChip {
@@ -1431,7 +1430,8 @@
   }
 
   .dayCell {
-    min-height: 72px;
+    min-height: 92px;
+    padding: 3px 2px 5px;
   }
 
   .lunarDay {

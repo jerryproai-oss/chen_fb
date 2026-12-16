@@ -685,7 +685,7 @@ export default function CalendarPage() {
                             const isToday = cell.date === today;
                             const isSelected = cell.date === selectedDate;
                             const singleEvents = singleEventsByDate[cell.date] || [];
-                            const maxShow = maxRow > 0 ? 3 : 4;
+                            const maxShow = Math.max(4, 6 - maxRow);
                             const lunarLabel = getLunarLabel(cell.date);
                             const allDayEvents = getAllEventsForDate(cell.date);
                             const hasEvents = allDayEvents.length > 0;
