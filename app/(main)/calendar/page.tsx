@@ -156,6 +156,28 @@ export default function CalendarPage() {
     });
   }, []);
 
+  /** 將同日內相同顏色的行程分組並切分（每列最多 3 筆），讓同色行程可在同一列並排分割顯示 */
+  const groupEventsByColorRows = useCallback((list: FamilyEventItem[], maxPerRow = 3): FamilyEventItem[][] => {
+    const byColor = new Map<string, FamilyEventItem[]>();
+    for (const ev of list) {
+      const colorKey = evColor(ev).toLowerCase();
+      const bucket = byColor.get(colorKey);
+      if (bucket) {
+        bucket.push(ev);
+      } else {
+        byColor.set(colorKey, [ev]);
+      }
+    }
+
+    const rows: FamilyEventItem[][] = [];
+    for (const bucket of byColor.values()) {
+      for (let i = 0; i < bucket.length; i += maxPerRow) {
+        rows.push(bucket.slice(i, i + maxPerRow));
+      }
+    }
+    return rows;
+  }, [evColor]);
+
   /** 事件在行事曆中的顯示標題
    *  - CarBooking 合成事件（id 以 carbooking_ 開頭）→「暱稱 用車」
    *  - FamilyEvent 有 needsCar 但本身有標題 → 保留原始標題
@@ -747,7 +769,12 @@ export default function CalendarPage() {
                             const isPastDay = cell.date < today;
                             const isSelected = cell.date === selectedDate;
                             const singleEvents = singleEventsByDate[cell.date] || [];
+                            const groupedSingleRows = groupEventsByColorRows(singleEvents, 3);
                             const maxShow = Math.max(4, 6 - maxRow);
+                            const visibleRows = groupedSingleRows.slice(0, maxShow);
+                            const hiddenCount = groupedSingleRows
+                              .slice(maxShow)
+                              .reduce((sum, row) => sum + row.length, 0);
                             const lunarLabel = getLunarLabel(cell.date);
                             const allDayEvents = getAllEventsForDate(cell.date);
                             const hasEvents = allDayEvents.length > 0;
@@ -831,24 +858,28 @@ export default function CalendarPage() {
                                   </div>
                                 )}
                                 <div className={styles.dayCellEvents}>
-                                  {singleEvents.slice(0, maxShow).map((ev) => (
-                                    <div
-                                      key={ev.id}
-                                      className={`${styles.eventChip} ${isPastDay ? styles.pastEventChip : ''}`}
-                                      style={{ backgroundColor: evColor(ev) }}
-                                      title={evDisplayTitle(ev)}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSelectedDate(cell.date);
-                                        handleOpenEditModal(ev);
-                                      }}
-                                    >
-                                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{!ev.isAllDay && ev.eventTime ? `${ev.eventTime} ` : ''}{evDisplayTitle(ev)}</span>
+                                  {visibleRows.map((row, rowIdx) => (
+                                    <div key={row.map((e) => e.id).join('|') || rowIdx} className={styles.eventChipRow}>
+                                      {row.map((ev) => (
+                                        <div
+                                          key={ev.id}
+                                          className={`${styles.eventChip} ${row.length > 1 ? styles.eventChipSplit : ''} ${isPastDay ? styles.pastEventChip : ''}`}
+                                          style={{ backgroundColor: evColor(ev) }}
+                                          title={evDisplayTitle(ev)}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setSelectedDate(cell.date);
+                                            handleOpenEditModal(ev);
+                                          }}
+                                        >
+                                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{!ev.isAllDay && ev.eventTime ? `${ev.eventTime} ` : ''}{evDisplayTitle(ev)}</span>
+                                        </div>
+                                      ))}
                                     </div>
                                   ))}
-                                  {singleEvents.length > maxShow && (
+                                  {hiddenCount > 0 && (
                                     <div className={styles.moreChip}>
-                                      +{singleEvents.length - maxShow} 更多
+                                      +{hiddenCount} 更多
                                     </div>
                                   )}
                                 </div>
@@ -935,16 +966,22 @@ export default function CalendarPage() {
                   <div className={styles.weekAllDayLabel}>全天</div>
                   {weekDays.map((wd) => {
                     const allDayEvents = (eventsByDate[wd.date] || []).filter(e => e.isAllDay);
+                    const allDayRows = groupEventsByColorRows(allDayEvents, 3);
                     return (
                       <div key={wd.date} className={styles.weekAllDayCell}>
-                        {allDayEvents.map((ev) => (
-                          <div
-                            key={ev.id}
-                            className={`${styles.eventChip} ${wd.date < today ? styles.pastEventChip : ''}`}
-                            style={{ backgroundColor: evColor(ev) }}
-                            onClick={() => handleOpenEditModal(ev)}
-                          >
-                            {evDisplayTitle(ev)}
+                        {allDayRows.map((row, rowIdx) => (
+                          <div key={row.map((e) => e.id).join('|') || rowIdx} className={styles.eventChipRow}>
+                            {row.map((ev) => (
+                              <div
+                                key={ev.id}
+                                className={`${styles.eventChip} ${row.length > 1 ? styles.eventChipSplit : ''} ${wd.date < today ? styles.pastEventChip : ''}`}
+                                style={{ backgroundColor: evColor(ev) }}
+                                title={evDisplayTitle(ev)}
+                                onClick={() => handleOpenEditModal(ev)}
+                              >
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{evDisplayTitle(ev)}</span>
+                              </div>
+                            ))}
                           </div>
                         ))}
                       </div>

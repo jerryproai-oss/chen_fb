@@ -455,6 +455,12 @@
   min-width: 0;
 }
 
+.eventChipRow {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+
 .eventChip {
   font-size: 12px;
   font-weight: 500;
@@ -470,6 +476,13 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.eventChipSplit {
+  justify-content: center;
+  text-align: center;
 }
 
 .eventChip:hover {
@@ -1546,10 +1559,20 @@
     font-size: 10px;
   }
 
+  .eventChipRow {
+    flex-direction: column;
+    gap: 1px;
+  }
+
   .eventChip {
     font-size: 11px;
     padding: 0 3px;
     min-height: 14px;
+  }
+
+  .eventChipSplit {
+    justify-content: flex-start;
+    text-align: left;
   }
 
   .spanBar {
