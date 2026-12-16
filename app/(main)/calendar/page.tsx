@@ -137,6 +137,8 @@ export default function CalendarPage() {
   const [showCarConflictDialog, setShowCarConflictDialog] = useState(false);
   const [carConflictConfirmed, setCarConflictConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmDeleteInModal, setConfirmDeleteInModal] = useState(false);
+  const [deletingInModal, setDeletingInModal] = useState(false);
   // 管理員變更用車帳號
   const [formAuthorId, setFormAuthorId] = useState('');
   const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string }>>([]);
@@ -295,6 +297,7 @@ export default function CalendarPage() {
 
   function handleOpenCreateModal(dateValue?: string) {
     setEditingEvent(null);
+    setConfirmDeleteInModal(false);
     setFormTitle('');
     setFormDate(dateValue || selectedDate);
     setFormEndDate('');
@@ -324,6 +327,7 @@ export default function CalendarPage() {
       return;
     }
     const realId = event.id.split('_')[0];
+    setConfirmDeleteInModal(false);
     setEditingEvent({ ...event, id: realId });
     setFormTitle(event.title);
     setFormDate(event.eventDate);
@@ -422,6 +426,27 @@ export default function CalendarPage() {
       alert(err instanceof Error ? err.message : '儲存失敗');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteFromModal() {
+    if (!editingEvent) return;
+    const realId = editingEvent.id.split('_')[0];
+    setDeletingInModal(true);
+    try {
+      const res = await fetch(`/api/calendar/${realId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '刪除失敗');
+      }
+      setConfirmDeleteInModal(false);
+      setIsModalOpen(false);
+      setEditingEvent(null);
+      await fetchMonthEvents(currentYear, currentMonth);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : '刪除失敗');
+    } finally {
+      setDeletingInModal(false);
     }
   }
 
@@ -1477,15 +1502,53 @@ export default function CalendarPage() {
 
               {/* 按鈕 */}
               <div className={styles.modalFooter}>
+                {editingEvent &&
+                  !editingEvent.subscriptionId &&
+                  (currentUser?.id === editingEvent.authorId ||
+                    (currentUser?.role === 'ADMIN' && editingEvent.needsCar)) && (
+                    <div className={styles.modalDeleteArea}>
+                      {!confirmDeleteInModal ? (
+                        <button
+                          type="button"
+                          className={styles.deleteBtn}
+                          onClick={() => setConfirmDeleteInModal(true)}
+                          disabled={submitting || deletingInModal}
+                        >
+                          <Trash2 size={15} />
+                          刪除
+                        </button>
+                      ) : (
+                        <div className={styles.deleteConfirmGroup}>
+                          <span className={styles.deleteConfirmText}>確定刪除？</span>
+                          <button
+                            type="button"
+                            className={styles.deleteConfirmBtn}
+                            onClick={handleDeleteFromModal}
+                            disabled={deletingInModal}
+                          >
+                            {deletingInModal ? '刪除中…' : '確認刪除'}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.deleteCancelBtn}
+                            onClick={() => setConfirmDeleteInModal(false)}
+                            disabled={deletingInModal}
+                          >
+                            保留
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 <button
                   type="button"
                   className={styles.cancelBtn}
                   onClick={() => setIsModalOpen(false)}
-                  disabled={submitting}
+                  disabled={submitting || deletingInModal}
                 >
                   取消
                 </button>
-                <button type="submit" className={styles.saveBtn} disabled={submitting}>
+                <button type="submit" className={styles.saveBtn} disabled={submitting || deletingInModal}>
                   {submitting ? '儲存中…' : '儲存'}
                 </button>
               </div>
