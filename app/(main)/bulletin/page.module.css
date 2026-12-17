@@ -31,7 +31,7 @@
 /* ── 最新快捷分享預覽區 ─────────────────────────────────────── */
 
 .quickShareSection {
-  margin-bottom: var(--space-md);
+  margin-top: var(--space-lg);
   padding: 12px 14px;
   background: var(--color-card);
   border: 1px solid var(--color-border-light);
@@ -499,7 +499,7 @@
 /* ── 近期一般行程預覽 ──────────────────────────────────────── */
 
 .generalPreviewSection {
-  margin-top: var(--space-lg);
+  margin-bottom: var(--space-md);
   padding: 12px 14px;
   background: var(--color-card);
   border: 1px solid var(--color-border-light);

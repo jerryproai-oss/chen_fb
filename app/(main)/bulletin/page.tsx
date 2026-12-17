@@ -213,128 +213,90 @@ export default function BulletinPage() {
         </p>
       </div>
 
-      {/* 最新快捷分享預覽（最新 2 則） */}
-      <section className={styles.quickShareSection} aria-label="最新快捷分享">
-        <div className={styles.quickShareHeader}>
-          <div className={styles.quickShareTitle}>
-            <Pin size={16} />
-            最新快捷分享
+      {/* 近期一般行程預覽 */}
+      <section className={styles.generalPreviewSection} aria-label="近期一般行程預覽">
+        <div className={styles.generalPreviewHeader}>
+          <div className={styles.generalPreviewTitle}>
+            <Calendar size={16} />
+            近期一般行程預覽
+            {typeof data.generalEventsTotal === 'number' && data.generalEventsTotal > 0 && (
+              <span className={styles.generalPreviewCount}>{data.generalEventsTotal}</span>
+            )}
           </div>
-          <Link href="/shares" className={styles.quickShareMoreLink}>
-            查看全部 / 新增
+          <Link href="/calendar" className={styles.generalPreviewMoreLink}>
+            前往行事曆
             <ArrowRight size={14} />
           </Link>
         </div>
 
-        {!data.latestQuickShares || data.latestQuickShares.length === 0 ? (
-          <Link href="/shares" className={styles.quickShareEmpty}>
-            尚無快捷分享，點擊分享網址、位置或備忘給家人 →
+        {!data.generalEvents || data.generalEvents.length === 0 ? (
+          <Link href="/calendar" className={styles.generalPreviewEmpty}>
+            {RANGE_OPTIONS.find((r) => r.value === range)?.label || '此期間'}內尚無一般行程，點擊前往行事曆查看或新增 →
           </Link>
         ) : (
-          <div className={styles.quickShareList}>
-            {data.latestQuickShares.slice(0, 2).map((item) => {
-              const typeBadge =
-                item.type === 'LINK'
-                  ? { label: '🔗 網址', className: styles.shareTypeLink }
-                  : item.type === 'LOCATION'
-                    ? { label: '📍 位置', className: styles.shareTypeLocation }
-                    : { label: '📝 備忘', className: styles.shareTypeMemo };
-
-              const primaryTitle =
-                item.type === 'LINK'
-                  ? item.title || item.content
-                  : item.type === 'LOCATION'
-                    ? item.title || item.content
-                    : item.content;
-
-              const secondaryText =
-                item.type === 'LINK'
-                  ? [getHostname(item.content), item.memo].filter(Boolean).join(' · ')
-                  : item.type === 'LOCATION'
-                    ? item.description || (item.title ? item.content : item.memo) || ''
-                    : item.linkTitle || item.locationName || item.locationAddress || '';
-
-              const openUrl =
-                item.type === 'LINK' && isSafeHttpUrl(item.content)
-                  ? item.content
-                  : isSafeHttpUrl(item.linkUrl)
-                    ? item.linkUrl
-                    : null;
-
-              const navTarget =
-                item.type === 'LOCATION'
-                  ? buildMapsUrl(item.mapUrl, item.description || item.content)
-                  : item.locationAddress || item.locationMapUrl
-                    ? buildMapsUrl(item.locationMapUrl, item.locationAddress || item.locationName || '')
-                    : null;
-
-              return (
-                <div key={item.id} className={styles.quickShareCard}>
-                  <div className={styles.quickShareCardTop}>
-                    <div className={styles.quickShareBadges}>
-                      <span className={`${styles.shareTypeBadge} ${typeBadge.className}`}>
-                        {typeBadge.label}
+          <div className={styles.generalPreviewList}>
+            {data.generalEvents.map((ev) => (
+              <Link
+                key={ev.id}
+                href={`/calendar?date=${ev.eventDate}`}
+                className={styles.generalPreviewCard}
+                style={{
+                  borderLeftColor: getEventDisplayColor({
+                    needsCar: ev.needsCar,
+                    id: ev.id,
+                    color: ev.color,
+                    authorCalendarColor: ev.author?.calendarColor,
+                    subscriptionId: ev.subscriptionId,
+                  }),
+                }}
+              >
+                <div className={styles.generalPreviewInfo}>
+                  <div className={styles.generalPreviewTitleRow}>
+                    <span className={styles.generalPreviewItemTitle}>{ev.title}</span>
+                    {ev.subscriptionName && (
+                      <span className={styles.generalSourceBadge}>
+                        <Link2 size={10} />
+                        {ev.subscriptionName}
                       </span>
-                      {item.categoryRef && (
-                        <span className={styles.shareCategoryBadge}>
-                          {item.categoryRef.emoji} {item.categoryRef.name}
-                        </span>
-                      )}
-                      {item.visibility === 'PRIVATE' && (
-                        <span className={styles.sharePrivateBadge}>
-                          <Lock size={11} />
-                          私人
-                        </span>
-                      )}
-                    </div>
-                    <div className={styles.quickShareMeta}>
-                      <Avatar
-                        name={item.author.displayName}
-                        avatarUrl={item.author.avatarUrl}
-                        size="sm"
-                      />
-                      <span>{item.author.displayName}</span>
-                      <span>·</span>
-                      <span>{formatRelativeTime(item.createdAt)}</span>
-                    </div>
+                    )}
                   </div>
-
-                  <div className={styles.quickShareCardBody}>
-                    <Link href="/shares" className={styles.quickShareContentLink}>
-                      <div className={styles.quickShareItemTitle}>{primaryTitle}</div>
-                      {secondaryText && (
-                        <div className={styles.quickShareItemSub}>{secondaryText}</div>
-                      )}
-                    </Link>
-
-                    <div className={styles.quickShareActions}>
-                      {openUrl && (
-                        <a
-                          href={openUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={styles.quickShareActionBtn}
-                        >
-                          開啟
-                          <ExternalLink size={12} />
-                        </a>
-                      )}
-                      {navTarget && (
-                        <a
-                          href={navTarget}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`${styles.quickShareActionBtn} ${styles.quickShareNavBtn}`}
-                        >
-                          <MapPin size={12} />
-                          導航
-                        </a>
-                      )}
-                    </div>
+                  <div className={styles.generalPreviewMeta}>
+                    <span>
+                      {formatShortDate(ev.eventDate)}
+                      {isToday(ev.eventDate) ? '（今天）' : ''}
+                    </span>
+                    {!ev.isAllDay && ev.eventTime ? (
+                      <span>
+                        {ev.eventTime}
+                        {ev.endTime ? ` — ${ev.endTime}` : ''}
+                      </span>
+                    ) : ev.endDate && ev.endDate !== ev.eventDate ? (
+                      <span>
+                        {formatShortDate(ev.eventDate)} ~ {formatShortDate(ev.endDate)}
+                      </span>
+                    ) : (
+                      <span>全天</span>
+                    )}
+                    {ev.location && <span>📍 {ev.location}</span>}
                   </div>
                 </div>
-              );
-            })}
+                <div className={styles.eventAuthor}>
+                  <Avatar
+                    name={ev.author.displayName}
+                    avatarUrl={ev.author.avatarUrl}
+                    size="sm"
+                  />
+                  <span className={styles.eventAuthorName}>
+                    {ev.author.displayName}
+                  </span>
+                </div>
+              </Link>
+            ))}
+            {(data.generalEventsTotal ?? 0) > data.generalEvents.length && (
+              <Link href="/calendar" className={styles.generalPreviewFooterLink}>
+                還有 {(data.generalEventsTotal ?? 0) - data.generalEvents.length} 筆一般行程，前往行事曆查看全部 →
+              </Link>
+            )}
           </div>
         )}
       </section>
@@ -505,90 +467,128 @@ export default function BulletinPage() {
         })
       )}
 
-      {/* 近期一般行程預覽 */}
-      <section className={styles.generalPreviewSection} aria-label="近期一般行程預覽">
-        <div className={styles.generalPreviewHeader}>
-          <div className={styles.generalPreviewTitle}>
-            <Calendar size={16} />
-            近期一般行程預覽
-            {typeof data.generalEventsTotal === 'number' && data.generalEventsTotal > 0 && (
-              <span className={styles.generalPreviewCount}>{data.generalEventsTotal}</span>
-            )}
+      {/* 最新快捷分享預覽（最新 2 則） */}
+      <section className={styles.quickShareSection} aria-label="最新快捷分享">
+        <div className={styles.quickShareHeader}>
+          <div className={styles.quickShareTitle}>
+            <Pin size={16} />
+            最新快捷分享
           </div>
-          <Link href="/calendar" className={styles.generalPreviewMoreLink}>
-            前往行事曆
+          <Link href="/shares" className={styles.quickShareMoreLink}>
+            查看全部 / 新增
             <ArrowRight size={14} />
           </Link>
         </div>
 
-        {!data.generalEvents || data.generalEvents.length === 0 ? (
-          <Link href="/calendar" className={styles.generalPreviewEmpty}>
-            {RANGE_OPTIONS.find((r) => r.value === range)?.label || '此期間'}內尚無一般行程，點擊前往行事曆查看或新增 →
+        {!data.latestQuickShares || data.latestQuickShares.length === 0 ? (
+          <Link href="/shares" className={styles.quickShareEmpty}>
+            尚無快捷分享，點擊分享網址、位置或備忘給家人 →
           </Link>
         ) : (
-          <div className={styles.generalPreviewList}>
-            {data.generalEvents.map((ev) => (
-              <Link
-                key={ev.id}
-                href={`/calendar?date=${ev.eventDate}`}
-                className={styles.generalPreviewCard}
-                style={{
-                  borderLeftColor: getEventDisplayColor({
-                    needsCar: ev.needsCar,
-                    id: ev.id,
-                    color: ev.color,
-                    authorCalendarColor: ev.author?.calendarColor,
-                    subscriptionId: ev.subscriptionId,
-                  }),
-                }}
-              >
-                <div className={styles.generalPreviewInfo}>
-                  <div className={styles.generalPreviewTitleRow}>
-                    <span className={styles.generalPreviewItemTitle}>{ev.title}</span>
-                    {ev.subscriptionName && (
-                      <span className={styles.generalSourceBadge}>
-                        <Link2 size={10} />
-                        {ev.subscriptionName}
+          <div className={styles.quickShareList}>
+            {data.latestQuickShares.slice(0, 2).map((item) => {
+              const typeBadge =
+                item.type === 'LINK'
+                  ? { label: '🔗 網址', className: styles.shareTypeLink }
+                  : item.type === 'LOCATION'
+                    ? { label: '📍 位置', className: styles.shareTypeLocation }
+                    : { label: '📝 備忘', className: styles.shareTypeMemo };
+
+              const primaryTitle =
+                item.type === 'LINK'
+                  ? item.title || item.content
+                  : item.type === 'LOCATION'
+                    ? item.title || item.content
+                    : item.content;
+
+              const secondaryText =
+                item.type === 'LINK'
+                  ? [getHostname(item.content), item.memo].filter(Boolean).join(' · ')
+                  : item.type === 'LOCATION'
+                    ? item.description || (item.title ? item.content : item.memo) || ''
+                    : item.linkTitle || item.locationName || item.locationAddress || '';
+
+              const openUrl =
+                item.type === 'LINK' && isSafeHttpUrl(item.content)
+                  ? item.content
+                  : isSafeHttpUrl(item.linkUrl)
+                    ? item.linkUrl
+                    : null;
+
+              const navTarget =
+                item.type === 'LOCATION'
+                  ? buildMapsUrl(item.mapUrl, item.description || item.content)
+                  : item.locationAddress || item.locationMapUrl
+                    ? buildMapsUrl(item.locationMapUrl, item.locationAddress || item.locationName || '')
+                    : null;
+
+              return (
+                <div key={item.id} className={styles.quickShareCard}>
+                  <div className={styles.quickShareCardTop}>
+                    <div className={styles.quickShareBadges}>
+                      <span className={`${styles.shareTypeBadge} ${typeBadge.className}`}>
+                        {typeBadge.label}
                       </span>
-                    )}
+                      {item.categoryRef && (
+                        <span className={styles.shareCategoryBadge}>
+                          {item.categoryRef.emoji} {item.categoryRef.name}
+                        </span>
+                      )}
+                      {item.visibility === 'PRIVATE' && (
+                        <span className={styles.sharePrivateBadge}>
+                          <Lock size={11} />
+                          私人
+                        </span>
+                      )}
+                    </div>
+                    <div className={styles.quickShareMeta}>
+                      <Avatar
+                        name={item.author.displayName}
+                        avatarUrl={item.author.avatarUrl}
+                        size="sm"
+                      />
+                      <span>{item.author.displayName}</span>
+                      <span>·</span>
+                      <span>{formatRelativeTime(item.createdAt)}</span>
+                    </div>
                   </div>
-                  <div className={styles.generalPreviewMeta}>
-                    <span>
-                      {formatShortDate(ev.eventDate)}
-                      {isToday(ev.eventDate) ? '（今天）' : ''}
-                    </span>
-                    {!ev.isAllDay && ev.eventTime ? (
-                      <span>
-                        {ev.eventTime}
-                        {ev.endTime ? ` — ${ev.endTime}` : ''}
-                      </span>
-                    ) : ev.endDate && ev.endDate !== ev.eventDate ? (
-                      <span>
-                        {formatShortDate(ev.eventDate)} ~ {formatShortDate(ev.endDate)}
-                      </span>
-                    ) : (
-                      <span>全天</span>
-                    )}
-                    {ev.location && <span>📍 {ev.location}</span>}
+
+                  <div className={styles.quickShareCardBody}>
+                    <Link href="/shares" className={styles.quickShareContentLink}>
+                      <div className={styles.quickShareItemTitle}>{primaryTitle}</div>
+                      {secondaryText && (
+                        <div className={styles.quickShareItemSub}>{secondaryText}</div>
+                      )}
+                    </Link>
+
+                    <div className={styles.quickShareActions}>
+                      {openUrl && (
+                        <a
+                          href={openUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.quickShareActionBtn}
+                        >
+                          開啟
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
+                      {navTarget && (
+                        <a
+                          href={navTarget}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${styles.quickShareActionBtn} ${styles.quickShareNavBtn}`}
+                        >
+                          <MapPin size={12} />
+                          導航
+                        </a>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className={styles.eventAuthor}>
-                  <Avatar
-                    name={ev.author.displayName}
-                    avatarUrl={ev.author.avatarUrl}
-                    size="sm"
-                  />
-                  <span className={styles.eventAuthorName}>
-                    {ev.author.displayName}
-                  </span>
-                </div>
-              </Link>
-            ))}
-            {(data.generalEventsTotal ?? 0) > data.generalEvents.length && (
-              <Link href="/calendar" className={styles.generalPreviewFooterLink}>
-                還有 {(data.generalEventsTotal ?? 0) - data.generalEvents.length} 筆一般行程，前往行事曆查看全部 →
-              </Link>
-            )}
+              );
+            })}
           </div>
         )}
       </section>
