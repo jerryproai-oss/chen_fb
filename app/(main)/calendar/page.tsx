@@ -182,15 +182,19 @@ export default function CalendarPage() {
 
   /** 事件在行事曆中的顯示標題
    *  - CarBooking 合成事件（id 以 carbooking_ 開頭）→「暱稱 用車」
-   *  - FamilyEvent 有 needsCar 但本身有標題 → 保留原始標題
-   *  - FamilyEvent 標題為空/預設「暱稱 用車」→「暱稱 用車」
+   *  - 含用車標記的行程（needsCar）：若標題未包含預約人暱稱，於前方加上「暱稱・標題」
+   *  - 一般行程 → 保留原始標題
    */
   const evDisplayTitle = useCallback((ev: FamilyEventItem): string => {
+    const authorName = ev.author?.displayName?.trim();
     // CarBooking 合成的虛擬事件：固定顯示「暱稱 用車」
     if (ev.id.startsWith('carbooking_')) {
-      return ev.author?.displayName ? `${ev.author.displayName} 用車` : ev.title;
+      return authorName ? `${authorName} 用車` : ev.title;
     }
-    // FamilyEvent 有自己的標題，直接使用
+    // 需用車行程（含車輛管理雙向同步建立的預約）：在日曆格明確標註預約人別名
+    if (ev.needsCar && authorName && !ev.title.includes(authorName)) {
+      return `${authorName}・${ev.title}`;
+    }
     return ev.title;
   }, []);
 
