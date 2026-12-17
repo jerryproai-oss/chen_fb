@@ -48,8 +48,8 @@ interface MileageForm {
 interface CarManagementPanelProps {
   /** 外部通知行事曆刷新事件 */
   onRefreshCalendar?: () => void;
-  /** 分隔線位置：top（預設，用於面板在下方時）、bottom（面板在上方時）、none（獨立頁面） */
-  dividerPosition?: 'top' | 'bottom' | 'none';
+  /** 分隔線位置：top（預設）、bottom（面板在上方時）、both（上下皆有分隔線）、none（獨立頁面） */
+  dividerPosition?: 'top' | 'bottom' | 'both' | 'none';
 }
 
 // ── Main Component ────────────────────────────────────────────
@@ -369,12 +369,12 @@ export default function CarManagementPanel({
   if (loading) return null;
 
   return (
-    <div className={`${styles.panel} ${dividerPosition !== 'top' ? styles.panelNoTopMargin : ''}`}>
-      {dividerPosition === 'top' && <div className={styles.divider} />}
+    <div className={`${styles.panel} ${dividerPosition === 'bottom' || dividerPosition === 'none' ? styles.panelNoTopMargin : ''}`}>
+      {(dividerPosition === 'top' || dividerPosition === 'both') && <div className={styles.divider} />}
 
       {/* Quick Actions */}
       <div className={styles.quickActionsHeader}>
-        <span className={styles.quickActionsTitle}>🚗 用車管理</span>
+        <span className={styles.quickActionsTitle}>🚗 車輛管理</span>
       </div>
       <div className={styles.quickActionsGrid}>
         {QUICK_ACTIONS.map((action, idx) => (
@@ -460,7 +460,7 @@ export default function CarManagementPanel({
           <Plus size={14} /> 新增預約
         </button>
       </div>
-      {dividerPosition === 'bottom' && <div className={styles.divider} />}
+      {(dividerPosition === 'bottom' || dividerPosition === 'both') && <div className={styles.divider} />}
 
       {/* ── New Booking Dialog ──────────────────────────── */}
       {showBooking && (

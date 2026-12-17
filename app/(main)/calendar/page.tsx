@@ -932,12 +932,8 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 用車管理 & 當日事件列表 — 桌面版在右側 */}
+              {/* 日期天氣、車輛管理 & 當日事件列表 — 桌面版在右側 */}
               <div className={styles.eventsPane}>
-              <CarManagementPanel
-                dividerPosition="bottom"
-                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
-              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -948,6 +944,12 @@ export default function CalendarPage() {
                 onAdd={() => handleOpenCreateModal(selectedDate)}
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
+                carPanel={
+                  <CarManagementPanel
+                    dividerPosition="both"
+                    onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+                  />
+                }
               />
               </div>
             </div>
@@ -1061,12 +1063,8 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 用車管理 & 選取日事件列表 */}
+              {/* 日期天氣、車輛管理 & 選取日事件列表 */}
               <div className={styles.eventsPane}>
-              <CarManagementPanel
-                dividerPosition="bottom"
-                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
-              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -1077,6 +1075,12 @@ export default function CalendarPage() {
                 onAdd={() => handleOpenCreateModal(selectedDate)}
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
+                carPanel={
+                  <CarManagementPanel
+                    dividerPosition="both"
+                    onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+                  />
+                }
               />
               </div>
             </div>
@@ -1163,12 +1167,8 @@ export default function CalendarPage() {
               </div>
               </div>
 
-              {/* 用車管理 & 完整事件列表 */}
+              {/* 日期天氣、車輛管理 & 完整事件列表 */}
               <div className={styles.eventsPane}>
-              <CarManagementPanel
-                dividerPosition="bottom"
-                onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
-              />
               <EventsSection
                 title={selectedDateInfo.main}
                 lunar={selectedDateInfo.lunar}
@@ -1179,6 +1179,12 @@ export default function CalendarPage() {
                 onAdd={() => handleOpenCreateModal(selectedDate)}
                 onEdit={handleOpenEditModal}
                 onDelete={handleDeleteEvent}
+                carPanel={
+                  <CarManagementPanel
+                    dividerPosition="both"
+                    onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
+                  />
+                }
               />
               </div>
             </div>
@@ -1721,6 +1727,7 @@ function EventsSection({
   onAdd,
   onEdit,
   onDelete,
+  carPanel,
 }: {
   title: string;
   lunar?: string;
@@ -1731,6 +1738,7 @@ function EventsSection({
   onAdd: () => void;
   onEdit: (ev: FamilyEventItem) => void;
   onDelete: (ev: FamilyEventItem) => void;
+  carPanel?: React.ReactNode;
 }) {
   return (
     <section className={styles.eventsSection}>
@@ -1753,6 +1761,9 @@ function EventsSection({
 
       {/* 天氣預報 */}
       <WeatherWidget />
+
+      {/* 車輛管理面板 */}
+      {carPanel}
 
       {events.length === 0 ? (
         <div className={styles.emptyState}>
