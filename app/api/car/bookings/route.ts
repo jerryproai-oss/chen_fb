@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
+import { createCalendarEventForBooking } from '@/lib/car/booking-sync';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_STATUSES = ['RESERVED', 'OUT', 'COMPLETED', 'CANCELLED'] as const;
@@ -236,58 +237,96 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   try {
-    // 建立主預約
-    const parentBooking = await prisma.carBooking.create({
-      data: {
-        vehicleId,
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { calendarColor: true },
+    });
+    const userCalendarColor = dbUser?.calendarColor ?? null;
+
+    // 同一交易內建立預約與對應行事曆行程（雙向連動）
+    const { parentBooking, childBookings } = await prisma.$transaction(async (tx) => {
+      const parentEventId = await createCalendarEventForBooking(tx, {
         userId: user.id,
+        userColor: userCalendarColor,
+        vehicleId,
         startDate: parsedStart,
         endDate: parsedEnd,
-        applyDays,
         purpose: (purpose as string).trim(),
-        isRecurring: Boolean(isRecurring),
-        recurringType: isRecurring ? (recurringType as 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY') : null,
-        recurringEndDate: isRecurring && recurringEndDate
-          ? new Date((recurringEndDate as string) + 'T00:00:00Z')
-          : null,
-      },
-      include: {
-        user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
-      },
-    });
+      });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const childBookings: any[] = [];
+      const parent = await tx.carBooking.create({
+        data: {
+          vehicleId,
+          userId: user.id,
+          startDate: parsedStart,
+          endDate: parsedEnd,
+          applyDays,
+          purpose: (purpose as string).trim(),
+          isRecurring: Boolean(isRecurring),
+          recurringType: isRecurring ? (recurringType as 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY') : null,
+          recurringEndDate: isRecurring && recurringEndDate
+            ? new Date((recurringEndDate as string) + 'T00:00:00Z')
+            : null,
+          familyEventId: parentEventId,
+        },
+        include: {
+          user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
+        },
+      });
 
-    // 展開循環子預約
-    if (isRecurring && recurringEndDate) {
-      const parsedRecEnd = new Date((recurringEndDate as string) + 'T00:00:00Z');
-      const occurrences = expandRecurringDates(parsedStart, parsedEnd, recurringType as string, parsedRecEnd);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const children: any[] = [];
 
-      for (const occ of occurrences) {
-        // 檢查每個子預約是否衝突
-        const childConflicts = await checkConflicts(vehicleId, occ.start, occ.end);
-        if (childConflicts.length > 0) continue; // 跳過衝突的日期
+      // 展開循環子預約（各自建立對應的行事曆事件）
+      if (isRecurring && recurringEndDate) {
+        const parsedRecEnd = new Date((recurringEndDate as string) + 'T00:00:00Z');
+        const occurrences = expandRecurringDates(parsedStart, parsedEnd, recurringType as string, parsedRecEnd);
 
-        const childDays = calcApplyDays(occ.start, occ.end);
-        const child = await prisma.carBooking.create({
-          data: {
-            vehicleId,
+        for (const occ of occurrences) {
+          // 檢查每個子預約是否衝突（使用 tx 確保一致）
+          const occConflict = await tx.carBooking.findFirst({
+            where: {
+              vehicleId,
+              status: { in: ['RESERVED', 'OUT'] },
+              startDate: { lte: occ.end },
+              endDate: { gte: occ.start },
+            },
+            select: { id: true },
+          });
+          if (occConflict) continue;
+
+          const childDays = calcApplyDays(occ.start, occ.end);
+          const childEventId = await createCalendarEventForBooking(tx, {
             userId: user.id,
+            userColor: userCalendarColor,
+            vehicleId,
             startDate: occ.start,
             endDate: occ.end,
-            applyDays: childDays,
             purpose: (purpose as string).trim(),
-            isRecurring: false,
-            parentBookingId: parentBooking.id,
-          },
-          include: {
-            user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
-          },
-        });
-        childBookings.push(child);
+          });
+
+          const child = await tx.carBooking.create({
+            data: {
+              vehicleId,
+              userId: user.id,
+              startDate: occ.start,
+              endDate: occ.end,
+              applyDays: childDays,
+              purpose: (purpose as string).trim(),
+              isRecurring: false,
+              parentBookingId: parent.id,
+              familyEventId: childEventId,
+            },
+            include: {
+              user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
+            },
+          });
+          children.push(child);
+        }
       }
-    }
+
+      return { parentBooking: parent, childBookings: children };
+    });
 
     await logAudit({
       actorId: user.id,

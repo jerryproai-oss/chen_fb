@@ -90,9 +90,10 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     const generalEvents = allGeneralEvents.slice(0, 5);
     const generalEventsTotal = allGeneralEvents.length;
 
-    // ── 2. 用車模組預約（CarBooking）──────────────────────────
+    // ── 2. 尚未關聯 FamilyEvent 的用車模組預約（CarBooking）────────────────
     const bookings = await prisma.carBooking.findMany({
       where: {
+        familyEventId: null,
         status: { in: ['RESERVED', 'OUT'] },
         // 預約日期範圍與查詢期間有交集
         startDate: { lte: futureDate },

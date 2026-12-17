@@ -5,6 +5,10 @@ import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { getTaiwanHolidays } from '@/lib/holidays';
 import { HOLIDAY_COLORS, CAR_EVENT_COLOR } from '@/lib/constants/calendar-colors';
 import type { FamilyEventItem } from '@/lib/types';
+import { BookingSyncError, syncCalendarEventToBooking } from '@/lib/car/booking-sync';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
@@ -29,6 +33,9 @@ function formatEvent(ev: {
   recurringType: string | null;
   recurringEndDate: Date | null;
   needsCar: boolean;
+  vehicleId?: string | null;
+  vehicle?: { name: string } | null;
+  carBookings?: Array<{ status: 'RESERVED' | 'OUT' | 'COMPLETED' | 'CANCELLED' }>;
   carStartTime: string | null;
   carEndTime: string | null;
   isImportant: boolean;
@@ -54,6 +61,9 @@ function formatEvent(ev: {
     recurringType: ev.recurringType,
     recurringEndDate: ev.recurringEndDate ? ev.recurringEndDate.toISOString().split('T')[0] : null,
     needsCar: ev.needsCar,
+    vehicleId: ev.vehicleId ?? null,
+    vehicleName: ev.vehicle?.name ?? null,
+    bookingStatus: ev.carBookings?.[0]?.status ?? null,
     carStartTime: ev.carStartTime,
     carEndTime: ev.carEndTime,
     isImportant: ev.isImportant,
@@ -94,6 +104,12 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   const eventInclude = {
     author: { select: { displayName: true, avatarUrl: true, calendarColor: true } },
     subscription: { select: { id: true, name: true } },
+    vehicle: { select: { name: true } },
+    carBookings: {
+      select: { status: true },
+      orderBy: { createdAt: 'desc' as const },
+      take: 1,
+    },
   };
 
   // 非訂閱事件全員可見；私人訂閱 (isShared=false) 僅訂閱建立者可見
@@ -138,9 +154,10 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
         include: eventInclude,
         orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
       }),
-      // 3) 用車預約（CarBooking）— 合併到行事曆顯示
+      // 3) 尚未關聯 FamilyEvent 的用車預約（CarBooking）— 合併到行事曆顯示
       prisma.carBooking.findMany({
         where: {
+          familyEventId: null,
           status: { in: ['RESERVED', 'OUT', 'COMPLETED'] },
           startDate: { lte: endOfMonth },
           endDate: { gte: startOfMonth },
@@ -360,6 +377,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     recurringType,
     recurringEndDate,
     needsCar: needsCarInput,
+    vehicleId: vehicleIdInput,
     carStartTime: carStartTimeInput,
     carEndTime: carEndTimeInput,
     isImportant: isImportantInput,
@@ -457,34 +475,68 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     }
   }
 
+  if (vehicleIdInput !== undefined && vehicleIdInput !== null && vehicleIdInput !== '') {
+    if (typeof vehicleIdInput !== 'string' || !UUID_PATTERN.test(vehicleIdInput)) {
+      return NextResponse.json({ error: '無效的車輛 ID 格式' }, { status: 400 });
+    }
+  }
+
   try {
     const isImportant = isImportantInput === true;
+    const requestedVehicleId =
+      needsCar && typeof vehicleIdInput === 'string' && vehicleIdInput.trim() !== ''
+        ? vehicleIdInput.trim()
+        : null;
 
-    const newEvent = await prisma.familyEvent.create({
-      data: {
-        authorId: user.id,
+    const newEvent = await prisma.$transaction(async (tx) => {
+      const created = await tx.familyEvent.create({
+        data: {
+          authorId: user.id,
+          title: eventTitle,
+          description: typeof description === 'string' ? description.trim() : null,
+          eventDate: parsedDate,
+          endDate: parsedEndDate,
+          eventTime: typeof eventTime === 'string' && eventTime.trim() !== '' ? eventTime.trim() : null,
+          endTime: typeof endTime === 'string' && endTime.trim() !== '' ? endTime.trim() : null,
+          isAllDay: Boolean(isAllDay),
+          color: eventColor,
+          location: typeof location === 'string' && location.trim() !== '' ? location.trim() : null,
+          isRecurring: Boolean(isRecurring),
+          recurringType: isRecurring && typeof recurringType === 'string' ? recurringType : null,
+          recurringEndDate: parsedRecurringEndDate,
+          needsCar,
+          vehicleId: requestedVehicleId,
+          carStartTime: needsCar && typeof carStartTimeInput === 'string' && TIME_PATTERN.test(carStartTimeInput) ? carStartTimeInput : null,
+          carEndTime: needsCar && typeof carEndTimeInput === 'string' && TIME_PATTERN.test(carEndTimeInput) ? carEndTimeInput : null,
+          isImportant,
+        },
+      });
+
+      const resolvedVehicleId = await syncCalendarEventToBooking(tx, {
+        eventId: created.id,
+        userId: user.id,
         title: eventTitle,
-        description: typeof description === 'string' ? description.trim() : null,
         eventDate: parsedDate,
         endDate: parsedEndDate,
-        eventTime: typeof eventTime === 'string' && eventTime.trim() !== '' ? eventTime.trim() : null,
-        endTime: typeof endTime === 'string' && endTime.trim() !== '' ? endTime.trim() : null,
-        isAllDay: Boolean(isAllDay),
-        color: eventColor,
-        location: typeof location === 'string' && location.trim() !== '' ? location.trim() : null,
-        isRecurring: Boolean(isRecurring),
-        recurringType: isRecurring && typeof recurringType === 'string' ? recurringType : null,
-        recurringEndDate: parsedRecurringEndDate,
         needsCar,
-        carStartTime: needsCar && typeof carStartTimeInput === 'string' && TIME_PATTERN.test(carStartTimeInput) ? carStartTimeInput : null,
-        carEndTime: needsCar && typeof carEndTimeInput === 'string' && TIME_PATTERN.test(carEndTimeInput) ? carEndTimeInput : null,
-        isImportant,
-      },
-      include: {
-        author: {
-          select: { displayName: true, avatarUrl: true },
+        vehicleId: requestedVehicleId,
+      });
+
+      if (resolvedVehicleId !== created.vehicleId) {
+        await tx.familyEvent.update({
+          where: { id: created.id },
+          data: { vehicleId: resolvedVehicleId },
+        });
+      }
+
+      return tx.familyEvent.findUniqueOrThrow({
+        where: { id: created.id },
+        include: {
+          author: { select: { displayName: true, avatarUrl: true, calendarColor: true } },
+          vehicle: { select: { name: true } },
+          carBookings: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         },
-      },
+      });
     });
 
     await logAudit({
@@ -497,6 +549,12 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
 
     return NextResponse.json({ event: formatEvent(newEvent) }, { status: 201 });
   } catch (error) {
+    if (error instanceof BookingSyncError) {
+      return NextResponse.json(
+        { error: error.message, conflicts: error.conflicts },
+        { status: error.status },
+      );
+    }
     console.error('[POST /api/calendar] 建立事件失敗:', error);
     await logAudit({
       actorId: user.id,

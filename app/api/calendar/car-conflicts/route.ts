@@ -7,7 +7,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * GET /api/calendar/car-conflicts?date=YYYY-MM-DD
  *
- * 查詢指定日期所有需要用車的事件，用於衝突偵測
+ * 查詢指定日期所有需要用車的行事曆事件與尚未關聯的車輛預約（跨邊衝突偵測）
  */
 export const GET = withAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
@@ -26,41 +26,71 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
   }
 
   try {
-    const carEvents = await prisma.familyEvent.findMany({
-      where: {
-        needsCar: true,
-        // 事件日期覆蓋到目標日期
-        OR: [
-          // 單日事件在目標日
-          { eventDate: targetDate, endDate: null },
-          { eventDate: targetDate, endDate: targetDate },
-          // 跨日事件覆蓋目標日
-          {
-            eventDate: { lte: targetDate },
-            endDate: { gte: targetDate },
-          },
-          // 單日事件（endDate 未設定）
-          { eventDate: targetDate },
-        ],
-      },
-      include: {
-        author: {
-          select: { displayName: true, avatarUrl: true },
+    const [carEvents, unlinkedBookings] = await Promise.all([
+      prisma.familyEvent.findMany({
+        where: {
+          needsCar: true,
+          OR: [
+            { eventDate: targetDate, endDate: null },
+            { eventDate: targetDate, endDate: targetDate },
+            {
+              eventDate: { lte: targetDate },
+              endDate: { gte: targetDate },
+            },
+            { eventDate: targetDate },
+          ],
         },
-      },
-      orderBy: [{ eventTime: 'asc' }],
-    });
+        include: {
+          author: {
+            select: { displayName: true, avatarUrl: true },
+          },
+          vehicle: {
+            select: { id: true, name: true },
+          },
+        },
+        orderBy: [{ eventTime: 'asc' }],
+      }),
+      prisma.carBooking.findMany({
+        where: {
+          familyEventId: null,
+          status: { in: ['RESERVED', 'OUT'] },
+          startDate: { lte: targetDate },
+          endDate: { gte: targetDate },
+        },
+        include: {
+          user: { select: { displayName: true, avatarUrl: true } },
+          vehicle: { select: { id: true, name: true } },
+        },
+        orderBy: [{ startDate: 'asc' }],
+      }),
+    ]);
 
-    const conflicts = carEvents.map((ev) => ({
-      id: ev.id,
-      title: ev.title,
-      author: ev.author,
-      authorId: ev.authorId,
-      eventDate: ev.eventDate.toISOString().split('T')[0],
-      eventTime: ev.eventTime,
-      endTime: ev.endTime,
-      isAllDay: ev.isAllDay,
-    }));
+    const conflicts = [
+      ...carEvents.map((ev) => ({
+        id: ev.id,
+        title: ev.title,
+        author: ev.author,
+        authorId: ev.authorId,
+        eventDate: ev.eventDate.toISOString().split('T')[0],
+        eventTime: ev.eventTime,
+        endTime: ev.endTime,
+        isAllDay: ev.isAllDay,
+        vehicleId: ev.vehicleId ?? null,
+        vehicleName: ev.vehicle?.name ?? null,
+      })),
+      ...unlinkedBookings.map((b) => ({
+        id: `carbooking_${b.id}`,
+        title: `${b.vehicle.name} — ${b.purpose}`,
+        author: b.user,
+        authorId: b.userId,
+        eventDate: b.startDate.toISOString().split('T')[0],
+        eventTime: null,
+        endTime: null,
+        isAllDay: true,
+        vehicleId: b.vehicleId,
+        vehicleName: b.vehicle.name,
+      })),
+    ];
 
     return NextResponse.json({
       conflicts,

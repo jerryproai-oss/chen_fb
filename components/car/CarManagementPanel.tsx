@@ -33,6 +33,7 @@ const QUICK_ACTIONS = [
 // ── 型別定義 ──────────────────────────────────────────────────
 
 interface BookingForm {
+  vehicleId: string;
   startDate: string;
   endDate: string;
   purpose: string;
@@ -48,6 +49,8 @@ interface MileageForm {
 interface CarManagementPanelProps {
   /** 外部通知行事曆刷新事件 */
   onRefreshCalendar?: () => void;
+  /** 外部行事曆事件變動時遞增，觸發重抓預約列表 */
+  refreshKey?: number;
   /** 分隔線位置：top（預設）、bottom（面板在上方時）、both（上下皆有分隔線）、none（獨立頁面） */
   dividerPosition?: 'top' | 'bottom' | 'both' | 'none';
 }
@@ -56,11 +59,13 @@ interface CarManagementPanelProps {
 
 export default function CarManagementPanel({
   onRefreshCalendar,
+  refreshKey = 0,
   dividerPosition = 'top',
 }: CarManagementPanelProps) {
   const router = useRouter();
 
   // Data
+  const [vehicles, setVehicles] = useState<VehicleInfo[]>([]);
   const [vehicle, setVehicle] = useState<VehicleInfo | null>(null);
   const [bookings, setBookings] = useState<CarBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +81,7 @@ export default function CarManagementPanel({
 
   // Forms
   const [bookingForm, setBookingForm] = useState<BookingForm>({
+    vehicleId: '',
     startDate: getLocalDateString(),
     endDate: getLocalDateString(),
     purpose: '',
@@ -98,8 +104,10 @@ export default function CarManagementPanel({
       ]);
       if (vRes.ok) {
         const vData = await vRes.json();
-        const vehicles = vData.vehicles || [];
-        const active = vehicles.find((v: VehicleInfo) => v.isActive) || vehicles[0] || null;
+        const list = (vData.vehicles || []) as VehicleInfo[];
+        const activeList = list.filter((v) => v.isActive);
+        setVehicles(activeList.length > 0 ? activeList : list);
+        const active = activeList[0] || list[0] || null;
         setVehicle(active);
       }
       if (bRes.ok) {
@@ -113,6 +121,12 @@ export default function CarManagementPanel({
     setLoading(true);
     fetchData().finally(() => setLoading(false));
   }, [fetchData]);
+
+  useEffect(() => {
+    if (refreshKey > 0) {
+      fetchData();
+    }
+  }, [refreshKey, fetchData]);
 
   const refreshAll = useCallback(() => {
     fetchData();
@@ -129,6 +143,7 @@ export default function CarManagementPanel({
       // 預約
       setError('');
       setBookingForm({
+        vehicleId: vehicle?.id || vehicles[0]?.id || '',
         startDate: getLocalDateString(),
         endDate: getLocalDateString(),
         purpose: '',
@@ -148,7 +163,8 @@ export default function CarManagementPanel({
     setSaving(true);
     setError('');
     try {
-      if (!vehicle?.id) {
+      const targetVehicleId = bookingForm.vehicleId || vehicle?.id;
+      if (!targetVehicleId) {
         setError('尚無車輛資料，請先到車輛資訊頁新增車輛');
         setSaving(false);
         return;
@@ -159,7 +175,7 @@ export default function CarManagementPanel({
       const applyDays = Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1;
 
       const body: Record<string, unknown> = {
-        vehicleId: vehicle.id,
+        vehicleId: targetVehicleId,
         startDate: bookingForm.startDate,
         endDate: bookingForm.endDate,
         applyDays,
@@ -192,6 +208,7 @@ export default function CarManagementPanel({
   const openEditBooking = (b: CarBookingItem) => {
     setEditBookingId(b.id);
     setBookingForm({
+      vehicleId: b.vehicleId,
       startDate: b.startDate,
       endDate: b.endDate,
       purpose: b.purpose,
@@ -474,6 +491,22 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {vehicles.length > 1 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>預約車輛</label>
+                  <select
+                    className={styles.formSelect}
+                    value={bookingForm.vehicleId || vehicle?.id || ''}
+                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className={styles.formRow}>
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>開始日期</label>
@@ -531,6 +564,22 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {vehicles.length > 1 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>預約車輛</label>
+                  <select
+                    className={styles.formSelect}
+                    value={bookingForm.vehicleId || vehicle?.id || ''}
+                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className={styles.formRow}>
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>開始日期</label>
@@ -572,6 +621,22 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {vehicles.length > 1 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>預約車輛</label>
+                  <select
+                    className={styles.formSelect}
+                    value={bookingForm.vehicleId || vehicle?.id || ''}
+                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>出車里程 (km)</label>
                 <input type="number" className={styles.formInput} placeholder="目前里程"
@@ -601,6 +666,22 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {vehicles.length > 1 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>預約車輛</label>
+                  <select
+                    className={styles.formSelect}
+                    value={bookingForm.vehicleId || vehicle?.id || ''}
+                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>還車里程 (km)</label>
                 <input type="number" className={styles.formInput} placeholder="目前里程"
@@ -630,6 +711,22 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {vehicles.length > 1 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>預約車輛</label>
+                  <select
+                    className={styles.formSelect}
+                    value={bookingForm.vehicleId || vehicle?.id || ''}
+                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
+                  >
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {vehicle?.currentMileage != null && (
                 <div className={styles.mileageHint}>
                   目前里程：{vehicle.currentMileage.toLocaleString()} km

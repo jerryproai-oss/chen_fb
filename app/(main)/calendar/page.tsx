@@ -138,9 +138,12 @@ export default function CalendarPage() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmDeleteInModal, setConfirmDeleteInModal] = useState(false);
   const [deletingInModal, setDeletingInModal] = useState(false);
-  // 管理員變更用車帳號
+  // 管理員變更用車帳號與車輛清單
   const [formAuthorId, setFormAuthorId] = useState('');
   const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string }>>([]);
+  const [vehicles, setVehicles] = useState<Array<{ id: string; name: string; plateNumber: string; isActive: boolean }>>([]);
+  const [formVehicleId, setFormVehicleId] = useState('');
+  const [carPanelRefreshKey, setCarPanelRefreshKey] = useState(0);
   // Google 匯入/訂閱 Modal
   const [showGoogleImport, setShowGoogleImport] = useState(false);
 
@@ -191,12 +194,23 @@ export default function CalendarPage() {
     return ev.title;
   }, []);
 
-  // 取得目前使用者
+  // 取得目前使用者與啟用車輛清單
   useEffect(() => {
     fetch('/api/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) setCurrentUser(data);
+      })
+      .catch(() => {});
+
+    fetch('/api/car/vehicles')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.vehicles) {
+          const active = (data.vehicles as Array<{ id: string; name: string; plateNumber: string; isActive: boolean }>)
+            .filter((v) => v.isActive);
+          setVehicles(active);
+        }
       })
       .catch(() => {});
   }, []);
@@ -331,6 +345,7 @@ export default function CalendarPage() {
     setFormDescription('');
     setFormLocation('');
     setFormNeedsCar(false);
+    setFormVehicleId(vehicles[0]?.id || '');
     setFormCarStartTime('');
     setFormCarEndTime('');
     setFormIsImportant(false);
@@ -362,6 +377,7 @@ export default function CalendarPage() {
     setFormDescription(event.description || '');
     setFormLocation(event.location || '');
     setFormNeedsCar(event.needsCar || false);
+    setFormVehicleId(event.vehicleId || vehicles[0]?.id || '');
     setFormCarStartTime(event.carStartTime || '');
     setFormCarEndTime(event.carEndTime || '');
     setFormIsImportant(event.isImportant || false);
@@ -411,6 +427,7 @@ export default function CalendarPage() {
         description: formDescription.trim() || null,
         location: formLocation.trim() || null,
         needsCar: formNeedsCar,
+        vehicleId: formNeedsCar ? (formVehicleId || vehicles[0]?.id || null) : null,
         carStartTime: formNeedsCar ? (formCarStartTime || null) : null,
         carEndTime: formNeedsCar ? (formCarEndTime || null) : null,
         isImportant: formIsImportant,
@@ -443,6 +460,7 @@ export default function CalendarPage() {
 
       setIsModalOpen(false);
       await fetchMonthEvents(currentYear, currentMonth);
+      setCarPanelRefreshKey((k) => k + 1);
     } catch (err) {
       alert(err instanceof Error ? err.message : '儲存失敗');
     } finally {
@@ -464,6 +482,7 @@ export default function CalendarPage() {
       setIsModalOpen(false);
       setEditingEvent(null);
       await fetchMonthEvents(currentYear, currentMonth);
+      setCarPanelRefreshKey((k) => k + 1);
     } catch (err) {
       alert(err instanceof Error ? err.message : '刪除失敗');
     } finally {
@@ -481,6 +500,7 @@ export default function CalendarPage() {
         throw new Error(errData.error || '刪除失敗');
       }
       await fetchMonthEvents(currentYear, currentMonth);
+      setCarPanelRefreshKey((k) => k + 1);
     } catch (err) {
       alert(err instanceof Error ? err.message : '刪除失敗');
     }
@@ -947,6 +967,7 @@ export default function CalendarPage() {
                 carPanel={
                   <CarManagementPanel
                     dividerPosition="both"
+                    refreshKey={carPanelRefreshKey}
                     onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
                   />
                 }
@@ -1078,6 +1099,7 @@ export default function CalendarPage() {
                 carPanel={
                   <CarManagementPanel
                     dividerPosition="both"
+                    refreshKey={carPanelRefreshKey}
                     onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
                   />
                 }
@@ -1182,6 +1204,7 @@ export default function CalendarPage() {
                 carPanel={
                   <CarManagementPanel
                     dividerPosition="both"
+                    refreshKey={carPanelRefreshKey}
                     onRefreshCalendar={() => fetchMonthEvents(currentYear, currentMonth)}
                   />
                 }
@@ -1440,6 +1463,34 @@ export default function CalendarPage() {
                         <option key={m.id} value={m.id}>{m.displayName}</option>
                       ))}
                     </select>
+                  </div>
+                )}
+
+                {/* 預約車輛選擇器 */}
+                {formNeedsCar && (
+                  <div className={styles.formGroup} style={{ marginTop: 'var(--space-xs)' }}>
+                    <label className={styles.label} htmlFor="car-vehicle">
+                      <Car size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                      預約車輛（將同步至車輛管理預約列表）
+                    </label>
+                    {vehicles.length > 0 ? (
+                      <select
+                        id="car-vehicle"
+                        className={styles.select}
+                        value={formVehicleId || vehicles[0]?.id || ''}
+                        onChange={(e) => setFormVehicleId(e.target.value)}
+                      >
+                        {vehicles.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>
+                        尚未設定車輛，將先於行事曆標記需要用車
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -1815,7 +1866,10 @@ function EventsSection({
                     {event.needsCar && (
                       <span className={styles.carBadge}>
                         <Car size={12} />
-                        用車{event.carStartTime ? ` ${event.carStartTime}` : ''}{event.carEndTime ? ` — ${event.carEndTime}` : ''}
+                        {event.vehicleName ? `用車 · ${event.vehicleName}` : '用車'}
+                        {event.bookingStatus === 'OUT' ? '（出車中）' : event.bookingStatus === 'COMPLETED' ? '（已完成）' : ''}
+                        {event.carStartTime ? ` ${event.carStartTime}` : ''}
+                        {event.carEndTime ? ` — ${event.carEndTime}` : ''}
                       </span>
                     )}
                     {event.isImportant && (

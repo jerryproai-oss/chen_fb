@@ -552,6 +552,7 @@ model FamilyEvent {
   recurringType    String?   @map("recurring_type")         // YEARLY, MONTHLY, WEEKLY, DAILY
   recurringEndDate DateTime? @map("recurring_end_date") @db.Date  // 循環結束日期
   needsCar         Boolean   @default(false) @map("needs_car")      // 🚗 需要用車
+  vehicleId        String?   @map("vehicle_id") @db.Uuid            // 關聯預約車輛
   carStartTime     String?   @map("car_start_time")                 // 用車開始時間 (HH:mm)
   carEndTime       String?   @map("car_end_time")                   // 用車結束時間 (HH:mm)
   isImportant      Boolean   @default(false) @map("is_important")   // ⭐ 重要行程
@@ -560,10 +561,13 @@ model FamilyEvent {
 
   author       User                  @relation(fields: [authorId], references: [id], onDelete: Cascade)
   subscription CalendarSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  vehicle      Vehicle?              @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  carBookings  CarBooking[]
 
   @@index([authorId])
   @@index([eventDate])
   @@index([subscriptionId])
+  @@index([vehicleId])
   @@index([authorId, externalUid])
   @@index([subscriptionId, externalUid])
   @@map("family_events")
@@ -885,6 +889,7 @@ model Vehicle {
   createdAt             DateTime  @default(now()) @map("created_at")
 
   bookings              CarBooking[]
+  familyEvents          FamilyEvent[]
   costRecords           CarCostRecord[]
   costConfigs           CarCostConfig[]
   loans                 CarLoan[]
@@ -913,12 +918,14 @@ model CarBooking {
   recurringType     RecurringType? @map("recurring_type")
   recurringEndDate  DateTime?      @map("recurring_end_date") @db.Date
   parentBookingId   String?        @map("parent_booking_id") @db.Uuid
+  familyEventId     String?        @map("family_event_id") @db.Uuid
   createdAt         DateTime       @default(now()) @map("created_at")
 
   vehicle           Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   parentBooking     CarBooking?    @relation("recurringBookings", fields: [parentBookingId], references: [id], onDelete: SetNull)
   childBookings     CarBooking[]   @relation("recurringBookings")
+  familyEvent       FamilyEvent?   @relation(fields: [familyEventId], references: [id], onDelete: SetNull)
 
   @@index([vehicleId])
   @@index([userId])
@@ -926,6 +933,7 @@ model CarBooking {
   @@index([endDate])
   @@index([status])
   @@index([parentBookingId])
+  @@index([familyEventId])
   @@map("car_bookings")
 }
 

@@ -3,6 +3,11 @@ import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import type { FamilyEventItem } from '@/lib/types';
+import {
+  BookingSyncError,
+  deleteBookingsForCalendarEvent,
+  syncCalendarEventToBooking,
+} from '@/lib/car/booking-sync';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,6 +32,9 @@ function formatEvent(ev: {
   recurringType: string | null;
   recurringEndDate: Date | null;
   needsCar: boolean;
+  vehicleId?: string | null;
+  vehicle?: { name: string } | null;
+  carBookings?: Array<{ status: 'RESERVED' | 'OUT' | 'COMPLETED' | 'CANCELLED' }>;
   carStartTime: string | null;
   carEndTime: string | null;
   isImportant: boolean;
@@ -52,6 +60,9 @@ function formatEvent(ev: {
     recurringType: ev.recurringType,
     recurringEndDate: ev.recurringEndDate ? ev.recurringEndDate.toISOString().split('T')[0] : null,
     needsCar: ev.needsCar,
+    vehicleId: ev.vehicleId ?? null,
+    vehicleName: ev.vehicle?.name ?? null,
+    bookingStatus: ev.carBookings?.[0]?.status ?? null,
     carStartTime: ev.carStartTime,
     carEndTime: ev.carEndTime,
     isImportant: ev.isImportant,
@@ -122,6 +133,7 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     recurringType,
     recurringEndDate,
     needsCar,
+    vehicleId,
     carStartTime,
     carEndTime,
     isImportant,
@@ -259,8 +271,23 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
   if (typeof needsCar === 'boolean') {
     updateData.needsCar = needsCar;
     if (!needsCar) {
+      updateData.vehicleId = null;
       updateData.carStartTime = null;
       updateData.carEndTime = null;
+    }
+  }
+
+  let requestedVehicleId: string | null | undefined = undefined;
+  if (vehicleId !== undefined) {
+    if (vehicleId === null || vehicleId === '') {
+      requestedVehicleId = null;
+    } else if (typeof vehicleId === 'string' && UUID_PATTERN.test(vehicleId)) {
+      requestedVehicleId = vehicleId;
+    } else {
+      return NextResponse.json({ error: '無效的車輛 ID 格式' }, { status: 400 });
+    }
+    if (updateData.needsCar !== false) {
+      updateData.vehicleId = requestedVehicleId;
     }
   }
 
@@ -305,14 +332,37 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
   }
 
   try {
-    const updated = await prisma.familyEvent.update({
-      where: { id },
-      data: updateData,
-      include: {
-        author: {
-          select: { displayName: true, avatarUrl: true, calendarColor: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const ev = await tx.familyEvent.update({
+        where: { id },
+        data: updateData,
+      });
+
+      const resolvedVehicleId = await syncCalendarEventToBooking(tx, {
+        eventId: ev.id,
+        userId: ev.authorId,
+        title: ev.title,
+        eventDate: ev.eventDate,
+        endDate: ev.endDate,
+        needsCar: ev.needsCar,
+        vehicleId: requestedVehicleId !== undefined ? requestedVehicleId : ev.vehicleId,
+      });
+
+      if (resolvedVehicleId !== ev.vehicleId) {
+        await tx.familyEvent.update({
+          where: { id: ev.id },
+          data: { vehicleId: resolvedVehicleId },
+        });
+      }
+
+      return tx.familyEvent.findUniqueOrThrow({
+        where: { id: ev.id },
+        include: {
+          author: { select: { displayName: true, avatarUrl: true, calendarColor: true } },
+          vehicle: { select: { name: true } },
+          carBookings: { select: { status: true }, orderBy: { createdAt: 'desc' }, take: 1 },
         },
-      },
+      });
     });
 
     await logAudit({
@@ -325,6 +375,12 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
 
     return NextResponse.json({ event: formatEvent(updated) });
   } catch (error) {
+    if (error instanceof BookingSyncError) {
+      return NextResponse.json(
+        { error: error.message, conflicts: error.conflicts },
+        { status: error.status },
+      );
+    }
     console.error('[PATCH /api/calendar/[id]] 更新失敗:', error);
     await logAudit({
       actorId: user.id,
@@ -381,8 +437,11 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
   }
 
   try {
-    await prisma.familyEvent.delete({
-      where: { id },
+    await prisma.$transaction(async (tx) => {
+      await deleteBookingsForCalendarEvent(tx, id);
+      await tx.familyEvent.delete({
+        where: { id },
+      });
     });
 
     await logAudit({
@@ -395,6 +454,9 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof BookingSyncError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('[DELETE /api/calendar/[id]] 刪除失敗:', error);
     await logAudit({
       actorId: user.id,

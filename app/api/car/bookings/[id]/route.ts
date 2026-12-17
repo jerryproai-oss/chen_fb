@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
+import {
+  cleanupCalendarEventsForDeletedBookings,
+  syncBookingUpdatedToCalendarEvent,
+} from '@/lib/car/booking-sync';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   RESERVED: ['OUT', 'CANCELLED'],
@@ -44,6 +48,16 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
   }
 
   const { status, startMileage, endMileage, purpose, startDate, endDate } = body;
+
+  // 若為內容修改或取消預約，僅本人或管理員可操作；出車/還車打卡開放共用車家庭成員協助
+  const isEditingContent =
+    purpose !== undefined ||
+    startDate !== undefined ||
+    endDate !== undefined ||
+    status === 'CANCELLED';
+  if (isEditingContent && booking.userId !== user.id && user.role !== 'ADMIN') {
+    return NextResponse.json({ error: '只有預約人或管理員可以修改或取消此預約' }, { status: 403 });
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const updateData: any = {};
@@ -113,44 +127,78 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
   }
 
   try {
-    const updated = await prisma.carBooking.update({
-      where: { id },
-      data: updateData,
-      include: {
-        user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      // 修改 RESERVED 日期時，檢查同車輛是否與其他預約衝突
+      if (booking.status === 'RESERVED' && (updateData.startDate || updateData.endDate)) {
+        const nextStart = (updateData.startDate as Date) || booking.startDate;
+        const nextEnd = (updateData.endDate as Date) || booking.endDate;
+        if (nextEnd < nextStart) {
+          throw new Error('結束日期不能早於開始日期');
+        }
+        const conflict = await tx.carBooking.findFirst({
+          where: {
+            id: { not: booking.id },
+            vehicleId: booking.vehicleId,
+            status: { in: ['RESERVED', 'OUT'] },
+            startDate: { lte: nextEnd },
+            endDate: { gte: nextStart },
+          },
+          select: { id: true },
+        });
+        if (conflict) {
+          throw new Error('CONFLICT:該日期範圍與其他預約衝突');
+        }
+      }
+
+      const row = await tx.carBooking.update({
+        where: { id },
+        data: updateData,
+        include: {
+          user: { select: { id: true, displayName: true, avatarUrl: true, calendarColor: true } },
+        },
+      });
+
+      await syncBookingUpdatedToCalendarEvent(tx, {
+        familyEventId: booking.familyEventId,
+        status: typeof status === 'string' ? status : undefined,
+        purpose: updateData.purpose,
+        startDate: updateData.startDate,
+        endDate: updateData.startDate || updateData.endDate ? row.endDate : undefined,
+      });
+
+      // 狀態 → OUT 且有出車里程：建立里程記錄
+      if (status === 'OUT' && updateData.startMileage != null) {
+        await tx.carMileageLog.create({
+          data: {
+            vehicleId: booking.vehicleId,
+            userId: user.id,
+            mileage: updateData.startMileage,
+            source: 'BOOKING_START',
+            note: `預約出車 — ${booking.purpose}`,
+          },
+        });
+      }
+
+      // 狀態 → COMPLETED 且有還車里程：更新 Vehicle.currentMileage + 建立里程記錄
+      if (status === 'COMPLETED' && updateData.endMileage != null) {
+        await tx.vehicle.update({
+          where: { id: booking.vehicleId },
+          data: { currentMileage: updateData.endMileage },
+        });
+
+        await tx.carMileageLog.create({
+          data: {
+            vehicleId: booking.vehicleId,
+            userId: user.id,
+            mileage: updateData.endMileage,
+            source: 'BOOKING_END',
+            note: `還車完成 — ${booking.purpose}${updateData.tripDistance != null ? `，行駛 ${updateData.tripDistance} km` : ''}`,
+          },
+        });
+      }
+
+      return row;
     });
-
-    // 狀態 → OUT 且有出車里程：建立里程記錄
-    if (status === 'OUT' && updateData.startMileage != null) {
-      await prisma.carMileageLog.create({
-        data: {
-          vehicleId: booking.vehicleId,
-          userId: user.id,
-          mileage: updateData.startMileage,
-          source: 'BOOKING_START',
-          note: `預約出車 — ${booking.purpose}`,
-        },
-      });
-    }
-
-    // 狀態 → COMPLETED 且有還車里程：更新 Vehicle.currentMileage + 建立里程記錄
-    if (status === 'COMPLETED' && updateData.endMileage != null) {
-      await prisma.vehicle.update({
-        where: { id: booking.vehicleId },
-        data: { currentMileage: updateData.endMileage },
-      });
-
-      await prisma.carMileageLog.create({
-        data: {
-          vehicleId: booking.vehicleId,
-          userId: user.id,
-          mileage: updateData.endMileage,
-          source: 'BOOKING_END',
-          note: `還車完成 — ${booking.purpose}${updateData.tripDistance != null ? `，行駛 ${updateData.tripDistance} km` : ''}`,
-        },
-      });
-    }
 
     await logAudit({
       actorId: user.id,
@@ -182,6 +230,12 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
       },
     });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
+      return NextResponse.json({ error: error.message.replace('CONFLICT:', '') }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === '結束日期不能早於開始日期') {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('[PATCH /api/car/bookings/:id] 更新失敗:', error);
     await logAudit({
       actorId: user.id,
@@ -217,14 +271,27 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
   }
 
   try {
-    // 若為循環母預約，一併刪除尚未出車的子預約
-    if (booking.isRecurring) {
-      await prisma.carBooking.deleteMany({
-        where: { parentBookingId: id, status: 'RESERVED' },
-      });
-    }
+    await prisma.$transaction(async (tx) => {
+      const eventIdsToCleanup: Array<string | null> = [booking.familyEventId];
 
-    await prisma.carBooking.delete({ where: { id } });
+      // 若為循環母預約，一併刪除尚未出車的子預約與其對應純預約行事曆
+      if (booking.isRecurring) {
+        const children = await tx.carBooking.findMany({
+          where: { parentBookingId: id, status: 'RESERVED' },
+          select: { id: true, familyEventId: true },
+        });
+        eventIdsToCleanup.push(...children.map((c) => c.familyEventId));
+
+        if (children.length > 0) {
+          await tx.carBooking.deleteMany({
+            where: { id: { in: children.map((c) => c.id) } },
+          });
+        }
+      }
+
+      await tx.carBooking.delete({ where: { id } });
+      await cleanupCalendarEventsForDeletedBookings(tx, eventIdsToCleanup);
+    });
 
     await logAudit({
       actorId: user.id,
