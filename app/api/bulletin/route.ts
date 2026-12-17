@@ -13,78 +13,182 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   const daysParam = searchParams.get('days');
   const days = daysParam ? Math.min(Math.max(parseInt(daysParam, 10), 1), 366) : 14;
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayUTC = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  const taipeiNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const todayUTC = new Date(
+    Date.UTC(taipeiNow.getUTCFullYear(), taipeiNow.getUTCMonth(), taipeiNow.getUTCDate()),
+  );
   const futureDate = new Date(todayUTC);
   futureDate.setUTCDate(futureDate.getUTCDate() + days);
 
+  const visibleFilter = {
+    OR: [
+      { subscriptionId: null },
+      { subscription: { isShared: true } },
+      { subscription: { userId: user.id } },
+    ],
+  };
+
   try {
     // ── 1. 行事曆事件（重要 / 需用車 / 一般行程，並過濾他人私人訂閱）────────
-    const rawEvents = await prisma.familyEvent.findMany({
-      where: {
-        AND: [
-          {
-            OR: [
-              { subscriptionId: null },
-              { subscription: { isShared: true } },
-              { subscription: { userId: user.id } },
-            ],
-          },
-          {
-            OR: [
-              {
-                eventDate: {
-                  gte: todayUTC,
-                  lte: futureDate,
+    const [rawEvents, recurringEvents] = await Promise.all([
+      prisma.familyEvent.findMany({
+        where: {
+          AND: [
+            visibleFilter,
+            { isRecurring: false },
+            {
+              OR: [
+                {
+                  eventDate: {
+                    gte: todayUTC,
+                    lte: futureDate,
+                  },
                 },
-              },
-              {
-                AND: [
-                  { eventDate: { lte: futureDate } },
-                  { endDate: { gte: todayUTC } },
-                ],
-              },
-            ],
+                {
+                  AND: [
+                    { eventDate: { lte: futureDate } },
+                    { endDate: { gte: todayUTC } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        include: {
+          author: {
+            select: { displayName: true, avatarUrl: true, calendarColor: true },
           },
-        ],
-      },
-      include: {
-        author: {
-          select: { displayName: true, avatarUrl: true, calendarColor: true },
+          subscription: {
+            select: { id: true, name: true },
+          },
         },
-        subscription: {
-          select: { id: true, name: true },
+        orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
+      }),
+      prisma.familyEvent.findMany({
+        where: {
+          AND: [
+            visibleFilter,
+            { isRecurring: true },
+            { eventDate: { lte: futureDate } },
+            {
+              OR: [
+                { recurringEndDate: null },
+                { recurringEndDate: { gte: todayUTC } },
+              ],
+            },
+          ],
         },
-      },
-      orderBy: [{ eventDate: 'asc' }, { eventTime: 'asc' }],
-    });
+        include: {
+          author: {
+            select: { displayName: true, avatarUrl: true, calendarColor: true },
+          },
+          subscription: {
+            select: { id: true, name: true },
+          },
+        },
+      }),
+    ]);
 
-    const formatEvent = (ev: typeof rawEvents[number]): FamilyEventItem => ({
-      id: ev.id,
-      authorId: ev.authorId,
-      author: ev.author,
-      title: ev.title,
-      description: ev.description,
-      eventDate: ev.eventDate.toISOString().split('T')[0],
-      endDate: ev.endDate ? ev.endDate.toISOString().split('T')[0] : null,
-      eventTime: ev.eventTime,
-      endTime: ev.endTime,
-      isAllDay: ev.isAllDay,
-      color: ev.color,
-      location: ev.location,
-      isRecurring: ev.isRecurring,
-      recurringType: ev.recurringType,
-      recurringEndDate: ev.recurringEndDate ? ev.recurringEndDate.toISOString().split('T')[0] : null,
-      needsCar: ev.needsCar,
-      carStartTime: ev.carStartTime,
-      carEndTime: ev.carEndTime,
-      isImportant: ev.isImportant,
-      subscriptionId: ev.subscriptionId ?? null,
-      subscriptionName: ev.subscription?.name ?? null,
-    });
+    const formatEvent = (
+      ev: (typeof rawEvents)[number],
+      overrideStartDate?: Date,
+    ): FamilyEventItem => {
+      const origStartStr = ev.eventDate.toISOString().split('T')[0];
+      const startStr = overrideStartDate
+        ? overrideStartDate.toISOString().split('T')[0]
+        : origStartStr;
+      let endDateStr = ev.endDate ? ev.endDate.toISOString().split('T')[0] : null;
+      if (overrideStartDate && ev.endDate) {
+        const diffMs = overrideStartDate.getTime() - ev.eventDate.getTime();
+        endDateStr = new Date(ev.endDate.getTime() + diffMs).toISOString().split('T')[0];
+      }
 
-    const formattedEvents = rawEvents.map(formatEvent);
+      return {
+        id: overrideStartDate && startStr !== origStartStr ? `${ev.id}_${startStr}` : ev.id,
+        authorId: ev.authorId,
+        author: ev.author,
+        title: ev.title,
+        description: ev.description,
+        eventDate: startStr,
+        endDate: endDateStr,
+        eventTime: ev.eventTime,
+        endTime: ev.endTime,
+        isAllDay: ev.isAllDay,
+        color: ev.color,
+        location: ev.location,
+        isRecurring: ev.isRecurring,
+        recurringType: ev.recurringType,
+        recurringEndDate: ev.recurringEndDate ? ev.recurringEndDate.toISOString().split('T')[0] : null,
+        needsCar: ev.needsCar,
+        carStartTime: ev.carStartTime,
+        carEndTime: ev.carEndTime,
+        isImportant: ev.isImportant,
+        subscriptionId: ev.subscriptionId ?? null,
+        subscriptionName: ev.subscription?.name ?? null,
+      };
+    };
+
+    const expandedRecurring: FamilyEventItem[] = [];
+    for (const ev of recurringEvents) {
+      const origDate = ev.eventDate;
+      const maxEnd =
+        ev.recurringEndDate && ev.recurringEndDate < futureDate ? ev.recurringEndDate : futureDate;
+      const minStart = origDate > todayUTC ? origDate : todayUTC;
+      if (minStart > maxEnd) continue;
+
+      const origMonth = origDate.getUTCMonth();
+      const origDay = origDate.getUTCDate();
+      const origDow = origDate.getUTCDay();
+
+      if (ev.recurringType === 'YEARLY') {
+        for (let y = todayUTC.getUTCFullYear(); y <= futureDate.getUTCFullYear(); y++) {
+          const daysInMonth = new Date(Date.UTC(y, origMonth + 1, 0)).getUTCDate();
+          const d = new Date(Date.UTC(y, origMonth, Math.min(origDay, daysInMonth)));
+          if (d >= minStart && d <= maxEnd) {
+            expandedRecurring.push(formatEvent(ev, d));
+          }
+        }
+      } else if (ev.recurringType === 'MONTHLY') {
+        let y = todayUTC.getUTCFullYear();
+        let m = todayUTC.getUTCMonth();
+        const endY = futureDate.getUTCFullYear();
+        const endM = futureDate.getUTCMonth();
+        while (y < endY || (y === endY && m <= endM)) {
+          const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+          const d = new Date(Date.UTC(y, m, Math.min(origDay, daysInMonth)));
+          if (d >= minStart && d <= maxEnd) {
+            expandedRecurring.push(formatEvent(ev, d));
+          }
+          m += 1;
+          if (m > 11) {
+            m = 0;
+            y += 1;
+          }
+        }
+      } else if (ev.recurringType === 'WEEKLY') {
+        const cur = new Date(minStart);
+        while (cur <= maxEnd) {
+          if (cur.getUTCDay() === origDow) {
+            expandedRecurring.push(formatEvent(ev, new Date(cur)));
+          }
+          cur.setUTCDate(cur.getUTCDate() + 1);
+        }
+      } else if (ev.recurringType === 'DAILY') {
+        const cur = new Date(minStart);
+        while (cur <= maxEnd) {
+          expandedRecurring.push(formatEvent(ev, new Date(cur)));
+          cur.setUTCDate(cur.getUTCDate() + 1);
+        }
+      } else if (origDate >= todayUTC && origDate <= futureDate) {
+        expandedRecurring.push(formatEvent(ev));
+      }
+    }
+
+    const formattedEvents = [...rawEvents.map((ev) => formatEvent(ev)), ...expandedRecurring].sort(
+      (a, b) =>
+        a.eventDate.localeCompare(b.eventDate) ||
+        (a.eventTime ?? '').localeCompare(b.eventTime ?? ''),
+    );
     const priorityEvents = formattedEvents.filter((e) => e.needsCar || e.isImportant);
     const allGeneralEvents = formattedEvents.filter((e) => !e.needsCar && !e.isImportant);
     const generalEvents = allGeneralEvents.slice(0, 5);

@@ -261,21 +261,42 @@ export default function BulletinPage() {
                     )}
                   </div>
                   <div className={styles.generalPreviewMeta}>
-                    <span>
-                      {formatShortDate(ev.eventDate)}
-                      {isToday(ev.eventDate) ? '（今天）' : ''}
-                    </span>
-                    {!ev.isAllDay && ev.eventTime ? (
-                      <span>
-                        {ev.eventTime}
-                        {ev.endTime ? ` — ${ev.endTime}` : ''}
-                      </span>
-                    ) : ev.endDate && ev.endDate !== ev.eventDate ? (
-                      <span>
-                        {formatShortDate(ev.eventDate)} ~ {formatShortDate(ev.endDate)}
-                      </span>
+                    {ev.endDate && ev.endDate !== ev.eventDate ? (
+                      <>
+                        <span>
+                          {formatShortDate(ev.eventDate)} ~ {formatShortDate(ev.endDate)}
+                          {(() => {
+                            const now = new Date();
+                            const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+                            return ev.eventDate <= todayStr && todayStr <= ev.endDate
+                              ? '（今天進行中）'
+                              : '';
+                          })()}
+                        </span>
+                        {!ev.isAllDay && ev.eventTime ? (
+                          <span>
+                            {ev.eventTime}
+                            {ev.endTime ? ` — ${ev.endTime}` : ''}
+                          </span>
+                        ) : (
+                          <span>全天</span>
+                        )}
+                      </>
                     ) : (
-                      <span>全天</span>
+                      <>
+                        <span>
+                          {formatShortDate(ev.eventDate)}
+                          {isToday(ev.eventDate) ? '（今天）' : ''}
+                        </span>
+                        {!ev.isAllDay && ev.eventTime ? (
+                          <span>
+                            {ev.eventTime}
+                            {ev.endTime ? ` — ${ev.endTime}` : ''}
+                          </span>
+                        ) : (
+                          <span>全天</span>
+                        )}
+                      </>
                     )}
                     {ev.location && <span>📍 {ev.location}</span>}
                   </div>
