@@ -628,7 +628,7 @@ export default function CalendarPage() {
           span,
           isStart: segStartDate === evStart,
           isEnd: segEndDate === evEnd,
-          row: 0, // 稍後分配
+          row: -1, // 尚未分配，避免與尚未處理的區段誤判為 row 0 衝突
         });
       }
     }
@@ -794,7 +794,6 @@ export default function CalendarPage() {
                 <div className={styles.monthWeeks}>
                   {weeks.map((week, weekIdx) => {
                     const segs = weekSegments[weekIdx] || [];
-                    const maxRow = segs.length > 0 ? Math.max(...segs.map(s => s.row)) + 1 : 0;
 
                     return (
                       <div key={weekIdx} className={styles.weekRow}>
@@ -806,9 +805,14 @@ export default function CalendarPage() {
                             const isToday = cell.date === today;
                             const isPastDay = cell.date < today;
                             const isSelected = cell.date === selectedDate;
+                            const colSegs = segs.filter(s =>
+                              colIdx >= s.startCol &&
+                              colIdx < s.startCol + s.span
+                            );
+                            const colMaxRow = colSegs.length > 0 ? Math.max(...colSegs.map(s => s.row)) + 1 : 0;
                             const singleEvents = singleEventsByDate[cell.date] || [];
                             const groupedSingleRows = groupEventsByColorRows(singleEvents, 3);
-                            const maxShow = Math.max(4, 6 - maxRow);
+                            const maxShow = Math.max(4, 6 - colMaxRow);
                             const visibleRows = groupedSingleRows.slice(0, maxShow);
                             const hiddenCount = groupedSingleRows
                               .slice(maxShow)
@@ -851,18 +855,13 @@ export default function CalendarPage() {
                                     <Star size={16} className={styles.dayIconStar} />
                                   )}
                                 </div>
-                                {/* 多天事件段區（每個 row 一格） */}
-                                {maxRow > 0 && (
+                                {/* 多天事件段區（僅渲染此日期實際所需的列高，避免無跨日行程的日期空出多餘空行） */}
+                                {colMaxRow > 0 && (
                                   <div className={styles.segmentSlots}>
-                                    {Array.from({ length: maxRow }, (_, rowIdx) => {
-                                      // 找到佔用此 row + 此 col 的 segment
-                                      const seg = segs.find(s =>
-                                        s.row === rowIdx &&
-                                        colIdx >= s.startCol &&
-                                        colIdx < s.startCol + s.span
-                                      );
+                                    {Array.from({ length: colMaxRow }, (_, rowIdx) => {
+                                      const seg = colSegs.find(s => s.row === rowIdx);
                                       if (!seg) {
-                                        // 空佔位
+                                        // 僅在下方還有同跨日條需要水平對齊時保留空佔位
                                         return <div key={rowIdx} className={`${styles.segmentSlot} ${styles.segmentSlotEmpty}`} />;
                                       }
                                       const isSegStart = colIdx === seg.startCol;
