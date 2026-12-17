@@ -4,8 +4,11 @@ import { withAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import {
   cleanupCalendarEventsForDeletedBookings,
+  findVehicleBookingConflicts,
   syncBookingUpdatedToCalendarEvent,
 } from '@/lib/car/booking-sync';
+
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   RESERVED: ['OUT', 'CANCELLED'],
@@ -47,13 +50,16 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     return NextResponse.json({ error: '找不到該預約' }, { status: 404 });
   }
 
-  const { status, startMileage, endMileage, purpose, startDate, endDate } = body;
+  const { status, startMileage, endMileage, purpose, startDate, endDate, startTime, endTime, vehicleId } = body;
 
   // 若為內容修改或取消預約，僅本人或管理員可操作；出車/還車打卡開放共用車家庭成員協助
   const isEditingContent =
     purpose !== undefined ||
     startDate !== undefined ||
     endDate !== undefined ||
+    startTime !== undefined ||
+    endTime !== undefined ||
+    vehicleId !== undefined ||
     status === 'CANCELLED';
   if (isEditingContent && booking.userId !== user.id && user.role !== 'ADMIN') {
     return NextResponse.json({ error: '只有預約人或管理員可以修改或取消此預約' }, { status: 403 });
@@ -67,8 +73,11 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     updateData.purpose = (purpose as string).trim();
   }
 
-  // 若提供日期且狀態為 RESERVED 則更新日期
+  // 若提供日期／時間／車輛且狀態為 RESERVED 則更新
   if (booking.status === 'RESERVED') {
+    if (vehicleId !== undefined && typeof vehicleId === 'string' && vehicleId.trim() !== '') {
+      updateData.vehicleId = vehicleId.trim();
+    }
     if (startDate !== undefined && typeof startDate === 'string') {
       const parsed = new Date(startDate + 'T00:00:00Z');
       if (!isNaN(parsed.getTime())) updateData.startDate = parsed;
@@ -76,6 +85,24 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     if (endDate !== undefined && typeof endDate === 'string') {
       const parsed = new Date(endDate + 'T00:00:00Z');
       if (!isNaN(parsed.getTime())) updateData.endDate = parsed;
+    }
+    if (startTime !== undefined) {
+      if (startTime === null || startTime === '') {
+        updateData.startTime = null;
+      } else if (typeof startTime === 'string' && TIME_PATTERN.test(startTime)) {
+        updateData.startTime = startTime;
+      } else {
+        return NextResponse.json({ error: '用車時間格式應為 HH:mm' }, { status: 400 });
+      }
+    }
+    if (endTime !== undefined) {
+      if (endTime === null || endTime === '') {
+        updateData.endTime = null;
+      } else if (typeof endTime === 'string' && TIME_PATTERN.test(endTime)) {
+        updateData.endTime = endTime;
+      } else {
+        return NextResponse.json({ error: '還車時間格式應為 HH:mm' }, { status: 400 });
+      }
     }
     // 重新計算天數
     const newStart = updateData.startDate || booking.startDate;
@@ -128,25 +155,45 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      // 修改 RESERVED 日期時，檢查同車輛是否與其他預約衝突
-      if (booking.status === 'RESERVED' && (updateData.startDate || updateData.endDate)) {
+      // 修改 RESERVED 日期/時間/車輛時，檢查同車輛是否與其他預約衝突
+      if (
+        booking.status === 'RESERVED' &&
+        (updateData.startDate ||
+          updateData.endDate ||
+          updateData.startTime !== undefined ||
+          updateData.endTime !== undefined ||
+          updateData.vehicleId)
+      ) {
+        const nextVehicleId = (updateData.vehicleId as string) || booking.vehicleId;
         const nextStart = (updateData.startDate as Date) || booking.startDate;
         const nextEnd = (updateData.endDate as Date) || booking.endDate;
+        const nextStartTime =
+          updateData.startTime !== undefined ? updateData.startTime : booking.startTime;
+        const nextEndTime =
+          updateData.endTime !== undefined ? updateData.endTime : booking.endTime;
+
         if (nextEnd < nextStart) {
           throw new Error('結束日期不能早於開始日期');
         }
-        const conflict = await tx.carBooking.findFirst({
-          where: {
-            id: { not: booking.id },
-            vehicleId: booking.vehicleId,
-            status: { in: ['RESERVED', 'OUT'] },
-            startDate: { lte: nextEnd },
-            endDate: { gte: nextStart },
-          },
-          select: { id: true },
+        if (
+          nextStart.getTime() === nextEnd.getTime() &&
+          nextStartTime &&
+          nextEndTime &&
+          nextEndTime < nextStartTime
+        ) {
+          throw new Error('同日預約時，還車時間不能早於用車時間');
+        }
+
+        const conflicts = await findVehicleBookingConflicts(tx, {
+          vehicleId: nextVehicleId,
+          startDate: nextStart,
+          endDate: nextEnd,
+          startTime: nextStartTime,
+          endTime: nextEndTime,
+          excludeBookingId: booking.id,
         });
-        if (conflict) {
-          throw new Error('CONFLICT:該日期範圍與其他預約衝突');
+        if (conflicts.length > 0) {
+          throw new Error('CONFLICT:該日期時段與其他預約衝突');
         }
       }
 
@@ -162,8 +209,11 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
         familyEventId: booking.familyEventId,
         status: typeof status === 'string' ? status : undefined,
         purpose: updateData.purpose,
+        vehicleId: updateData.vehicleId,
         startDate: updateData.startDate,
         endDate: updateData.startDate || updateData.endDate ? row.endDate : undefined,
+        startTime: updateData.startTime,
+        endTime: updateData.endTime,
       });
 
       // 狀態 → OUT 且有出車里程：建立里程記錄
@@ -216,6 +266,8 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
         user: updated.user,
         startDate: updated.startDate.toISOString().split('T')[0],
         endDate: updated.endDate.toISOString().split('T')[0],
+        startTime: updated.startTime ?? null,
+        endTime: updated.endTime ?? null,
         applyDays: updated.applyDays,
         purpose: updated.purpose,
         status: updated.status,
@@ -233,7 +285,7 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
       return NextResponse.json({ error: error.message.replace('CONFLICT:', '') }, { status: 409 });
     }
-    if (error instanceof Error && error.message === '結束日期不能早於開始日期') {
+    if (error instanceof Error && (error.message === '結束日期不能早於開始日期' || error.message === '同日預約時，還車時間不能早於用車時間')) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     console.error('[PATCH /api/car/bookings/:id] 更新失敗:', error);

@@ -294,8 +294,8 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
         recurringType: null,
         recurringEndDate: null,
         needsCar: true,
-        carStartTime: null,
-        carEndTime: null,
+        carStartTime: booking.startTime ?? null,
+        carEndTime: booking.endTime ?? null,
         isImportant: false,
       });
     }
@@ -520,6 +520,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
         endDate: parsedEndDate,
         needsCar,
         vehicleId: requestedVehicleId,
+        carStartTime: created.carStartTime,
+        carEndTime: created.carEndTime,
       });
 
       if (resolvedVehicleId !== created.vehicleId) {

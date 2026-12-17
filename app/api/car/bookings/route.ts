@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
-import { createCalendarEventForBooking } from '@/lib/car/booking-sync';
+import {
+  createCalendarEventForBooking,
+  findVehicleBookingConflicts,
+} from '@/lib/car/booking-sync';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VALID_STATUSES = ['RESERVED', 'OUT', 'COMPLETED', 'CANCELLED'] as const;
 const VALID_RECURRING_TYPES = ['WEEKLY', 'BIWEEKLY', 'MONTHLY'] as const;
 
@@ -66,6 +70,8 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
         user: b.user,
         startDate: b.startDate.toISOString().split('T')[0],
         endDate: b.endDate.toISOString().split('T')[0],
+        startTime: b.startTime ?? null,
+        endTime: b.endTime ?? null,
         applyDays: b.applyDays,
         purpose: b.purpose,
         status: b.status,
@@ -92,22 +98,17 @@ async function checkConflicts(
   vehicleId: string,
   startDate: Date,
   endDate: Date,
+  startTime?: string | null,
+  endTime?: string | null,
   excludeId?: string,
-): Promise<{ id: string; userId: string; startDate: Date; endDate: Date }[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const where: any = {
+) {
+  return findVehicleBookingConflicts(prisma, {
     vehicleId,
-    status: { in: ['RESERVED', 'OUT'] },
-    startDate: { lte: endDate },
-    endDate: { gte: startDate },
-  };
-  if (excludeId) {
-    where.id = { not: excludeId };
-  }
-
-  return prisma.carBooking.findMany({
-    where,
-    select: { id: true, userId: true, startDate: true, endDate: true },
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+    excludeBookingId: excludeId,
   });
 }
 
@@ -176,7 +177,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     return NextResponse.json({ error: '無效的請求格式' }, { status: 400 });
   }
 
-  const { vehicleId, startDate, endDate, purpose,
+  const { vehicleId, startDate, endDate, startTime, endTime, purpose,
     isRecurring = false, recurringType, recurringEndDate } = body;
 
   // 驗證必填
@@ -203,6 +204,31 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     return NextResponse.json({ error: '結束日期不能早於開始日期' }, { status: 400 });
   }
 
+  let parsedStartTime: string | null = null;
+  if (startTime !== undefined && startTime !== null && startTime !== '') {
+    if (typeof startTime !== 'string' || !TIME_PATTERN.test(startTime)) {
+      return NextResponse.json({ error: '用車時間格式應為 HH:mm' }, { status: 400 });
+    }
+    parsedStartTime = startTime;
+  }
+
+  let parsedEndTime: string | null = null;
+  if (endTime !== undefined && endTime !== null && endTime !== '') {
+    if (typeof endTime !== 'string' || !TIME_PATTERN.test(endTime)) {
+      return NextResponse.json({ error: '還車時間格式應為 HH:mm' }, { status: 400 });
+    }
+    parsedEndTime = endTime;
+  }
+
+  if (
+    parsedStart.getTime() === parsedEnd.getTime() &&
+    parsedStartTime &&
+    parsedEndTime &&
+    parsedEndTime < parsedStartTime
+  ) {
+    return NextResponse.json({ error: '同日預約時，還車時間不能早於用車時間' }, { status: 400 });
+  }
+
   // 確認車輛存在且啟用
   const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId } });
   if (!vehicle || !vehicle.isActive) {
@@ -212,17 +238,12 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   // 計算天數
   const applyDays = calcApplyDays(parsedStart, parsedEnd);
 
-  // 檢查衝突
-  const conflicts = await checkConflicts(vehicleId, parsedStart, parsedEnd);
+  // 檢查衝突（精確比對日期＋時間）
+  const conflicts = await checkConflicts(vehicleId, parsedStart, parsedEnd, parsedStartTime, parsedEndTime);
   if (conflicts.length > 0) {
     return NextResponse.json({
-      error: '該日期範圍與其他預約衝突',
-      conflicts: conflicts.map((c) => ({
-        id: c.id,
-        userId: c.userId,
-        startDate: c.startDate.toISOString().split('T')[0],
-        endDate: c.endDate.toISOString().split('T')[0],
-      })),
+      error: '該日期時段與其他預約衝突',
+      conflicts,
     }, { status: 409 });
   }
 
@@ -251,6 +272,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
         vehicleId,
         startDate: parsedStart,
         endDate: parsedEnd,
+        startTime: parsedStartTime,
+        endTime: parsedEndTime,
         purpose: (purpose as string).trim(),
       });
 
@@ -260,6 +283,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
           userId: user.id,
           startDate: parsedStart,
           endDate: parsedEnd,
+          startTime: parsedStartTime,
+          endTime: parsedEndTime,
           applyDays,
           purpose: (purpose as string).trim(),
           isRecurring: Boolean(isRecurring),
@@ -284,16 +309,14 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
 
         for (const occ of occurrences) {
           // 檢查每個子預約是否衝突（使用 tx 確保一致）
-          const occConflict = await tx.carBooking.findFirst({
-            where: {
-              vehicleId,
-              status: { in: ['RESERVED', 'OUT'] },
-              startDate: { lte: occ.end },
-              endDate: { gte: occ.start },
-            },
-            select: { id: true },
+          const occConflicts = await findVehicleBookingConflicts(tx, {
+            vehicleId,
+            startDate: occ.start,
+            endDate: occ.end,
+            startTime: parsedStartTime,
+            endTime: parsedEndTime,
           });
-          if (occConflict) continue;
+          if (occConflicts.length > 0) continue;
 
           const childDays = calcApplyDays(occ.start, occ.end);
           const childEventId = await createCalendarEventForBooking(tx, {
@@ -302,6 +325,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
             vehicleId,
             startDate: occ.start,
             endDate: occ.end,
+            startTime: parsedStartTime,
+            endTime: parsedEndTime,
             purpose: (purpose as string).trim(),
           });
 
@@ -311,6 +336,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
               userId: user.id,
               startDate: occ.start,
               endDate: occ.end,
+              startTime: parsedStartTime,
+              endTime: parsedEndTime,
               applyDays: childDays,
               purpose: (purpose as string).trim(),
               isRecurring: false,
@@ -344,6 +371,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
       user: b.user,
       startDate: b.startDate.toISOString().split('T')[0],
       endDate: b.endDate.toISOString().split('T')[0],
+      startTime: b.startTime ?? null,
+      endTime: b.endTime ?? null,
       applyDays: b.applyDays,
       purpose: b.purpose,
       status: b.status,

@@ -36,6 +36,8 @@ interface BookingForm {
   vehicleId: string;
   startDate: string;
   endDate: string;
+  startTime: string;
+  endTime: string;
   purpose: string;
   isRecurring: boolean;
   recurringType: RecurringTypeValue;
@@ -84,6 +86,8 @@ export default function CarManagementPanel({
     vehicleId: '',
     startDate: getLocalDateString(),
     endDate: getLocalDateString(),
+    startTime: '',
+    endTime: '',
     purpose: '',
     isRecurring: false,
     recurringType: 'WEEKLY',
@@ -146,6 +150,8 @@ export default function CarManagementPanel({
         vehicleId: vehicle?.id || vehicles[0]?.id || '',
         startDate: getLocalDateString(),
         endDate: getLocalDateString(),
+        startTime: '',
+        endTime: '',
         purpose: '',
         isRecurring: false,
         recurringType: 'WEEKLY',
@@ -172,12 +178,24 @@ export default function CarManagementPanel({
       const start = new Date(bookingForm.startDate);
       const end = new Date(bookingForm.endDate);
       if (end < start) { setError('結束日期不能早於開始日期'); setSaving(false); return; }
+      if (
+        bookingForm.startDate === bookingForm.endDate &&
+        bookingForm.startTime &&
+        bookingForm.endTime &&
+        bookingForm.endTime < bookingForm.startTime
+      ) {
+        setError('同日預約時，還車時間不能早於用車時間');
+        setSaving(false);
+        return;
+      }
       const applyDays = Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1;
 
       const body: Record<string, unknown> = {
         vehicleId: targetVehicleId,
         startDate: bookingForm.startDate,
         endDate: bookingForm.endDate,
+        startTime: bookingForm.startTime || null,
+        endTime: bookingForm.endTime || null,
         applyDays,
         purpose: bookingForm.purpose.trim(),
         isRecurring: bookingForm.isRecurring,
@@ -211,6 +229,8 @@ export default function CarManagementPanel({
       vehicleId: b.vehicleId,
       startDate: b.startDate,
       endDate: b.endDate,
+      startTime: b.startTime || '',
+      endTime: b.endTime || '',
       purpose: b.purpose,
       isRecurring: b.isRecurring,
       recurringType: (b.recurringType as RecurringTypeValue) || 'WEEKLY',
@@ -227,13 +247,26 @@ export default function CarManagementPanel({
       const start = new Date(bookingForm.startDate);
       const end = new Date(bookingForm.endDate);
       if (end < start) { setError('結束日期不能早於開始日期'); setSaving(false); return; }
+      if (
+        bookingForm.startDate === bookingForm.endDate &&
+        bookingForm.startTime &&
+        bookingForm.endTime &&
+        bookingForm.endTime < bookingForm.startTime
+      ) {
+        setError('同日預約時，還車時間不能早於用車時間');
+        setSaving(false);
+        return;
+      }
 
       const res = await fetch(`/api/car/bookings/${editBookingId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          vehicleId: bookingForm.vehicleId || undefined,
           startDate: bookingForm.startDate,
           endDate: bookingForm.endDate,
+          startTime: bookingForm.startTime || null,
+          endTime: bookingForm.endTime || null,
           purpose: bookingForm.purpose.trim(),
         }),
       });
@@ -441,7 +474,10 @@ export default function CarManagementPanel({
                 <div className={styles.bookingMeta}>
                   <div className={styles.bookingUser}>{b.user.displayName}</div>
                   <div className={styles.bookingDate}>
-                    {formatDate(b.startDate)} ~ {formatDate(b.endDate)} · {b.applyDays}天
+                    {b.startDate === b.endDate
+                      ? `${formatDate(b.startDate)}${b.startTime || b.endTime ? ` ${b.startTime || '--:--'} ~ ${b.endTime || '--:--'}` : ''}`
+                      : `${formatDate(b.startDate)}${b.startTime ? ` ${b.startTime}` : ''} ~ ${formatDate(b.endDate)}${b.endTime ? ` ${b.endTime}` : ''}`}
+                    {` · ${b.applyDays}天`}
                   </div>
                   <div className={styles.bookingPurpose}>{b.purpose}</div>
                 </div>
@@ -519,6 +555,18 @@ export default function CarManagementPanel({
                     onChange={e => setBookingForm({ ...bookingForm, endDate: e.target.value })} />
                 </div>
               </div>
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>用車時間（選填）</label>
+                  <input type="time" className={styles.formInput} value={bookingForm.startTime}
+                    onChange={e => setBookingForm({ ...bookingForm, startTime: e.target.value })} />
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>還車時間（選填）</label>
+                  <input type="time" className={styles.formInput} value={bookingForm.endTime}
+                    onChange={e => setBookingForm({ ...bookingForm, endTime: e.target.value })} />
+                </div>
+              </div>
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>用途</label>
                 <input type="text" className={styles.formInput} placeholder="例如：上班通勤、買菜"
@@ -590,6 +638,18 @@ export default function CarManagementPanel({
                   <label className={styles.formLabel}>結束日期</label>
                   <input type="date" className={styles.formInput} value={bookingForm.endDate}
                     onChange={e => setBookingForm({ ...bookingForm, endDate: e.target.value })} />
+                </div>
+              </div>
+              <div className={styles.formRow}>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>用車時間（選填）</label>
+                  <input type="time" className={styles.formInput} value={bookingForm.startTime}
+                    onChange={e => setBookingForm({ ...bookingForm, startTime: e.target.value })} />
+                </div>
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>還車時間（選填）</label>
+                  <input type="time" className={styles.formInput} value={bookingForm.endTime}
+                    onChange={e => setBookingForm({ ...bookingForm, endTime: e.target.value })} />
                 </div>
               </div>
               <div className={styles.formGroup}>

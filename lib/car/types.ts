@@ -61,6 +61,8 @@ export interface CarBookingItem {
   };
   startDate: string;
   endDate: string;
+  startTime?: string | null;
+  endTime?: string | null;
   applyDays: number;
   purpose: string;
   status: BookingStatusType;

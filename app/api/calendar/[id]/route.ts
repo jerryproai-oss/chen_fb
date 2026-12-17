@@ -346,6 +346,8 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
         endDate: ev.endDate,
         needsCar: ev.needsCar,
         vehicleId: requestedVehicleId !== undefined ? requestedVehicleId : ev.vehicleId,
+        carStartTime: ev.carStartTime,
+        carEndTime: ev.carEndTime,
       });
 
       if (resolvedVehicleId !== ev.vehicleId) {

@@ -141,8 +141,8 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
         recurringType: null,
         recurringEndDate: null,
         needsCar: true,
-        carStartTime: null,
-        carEndTime: null,
+        carStartTime: b.startTime ?? null,
+        carEndTime: b.endTime ?? null,
         isImportant: false,
       };
     });

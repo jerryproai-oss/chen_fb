@@ -907,6 +907,8 @@ model CarBooking {
   userId            String         @map("user_id") @db.Uuid
   startDate         DateTime       @map("start_date") @db.Date
   endDate           DateTime       @map("end_date") @db.Date
+  startTime         String?        @map("start_time")              // 用車開始時間 (HH:mm)
+  endTime           String?        @map("end_time")                // 還車結束時間 (HH:mm)
   applyDays         Int            @map("apply_days")              // 申請天數
   purpose           String                                          // 用途
   status            BookingStatus  @default(RESERVED)

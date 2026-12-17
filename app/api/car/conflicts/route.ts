@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
+import { doBookingRangesOverlap } from '@/lib/car/booking-sync';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -14,6 +15,8 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
   const startDate = searchParams.get('startDate');
   const endDate = searchParams.get('endDate');
   const excludeId = searchParams.get('excludeId');
+  const startTime = searchParams.get('startTime');
+  const endTime = searchParams.get('endTime');
 
   if (!vehicleId) {
     return NextResponse.json({ error: '車輛 ID 為必填' }, { status: 400 });
@@ -44,13 +47,20 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
       where.id = { not: excludeId };
     }
 
-    const conflicts = await prisma.carBooking.findMany({
+    const rawConflicts = await prisma.carBooking.findMany({
       where,
       include: {
         user: { select: { id: true, displayName: true, avatarUrl: true } },
       },
       orderBy: { startDate: 'asc' },
     });
+
+    const conflicts = rawConflicts.filter((c) =>
+      doBookingRangesOverlap(
+        { startDate: parsedStart, endDate: parsedEnd, startTime, endTime },
+        { startDate: c.startDate, endDate: c.endDate, startTime: c.startTime, endTime: c.endTime },
+      ),
+    );
 
     return NextResponse.json({
       hasConflict: conflicts.length > 0,
@@ -60,6 +70,8 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
         user: c.user,
         startDate: c.startDate.toISOString().split('T')[0],
         endDate: c.endDate.toISOString().split('T')[0],
+        startTime: c.startTime ?? null,
+        endTime: c.endTime ?? null,
         purpose: c.purpose,
         status: c.status,
       })),

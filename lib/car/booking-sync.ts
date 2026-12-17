@@ -10,6 +10,8 @@ export class BookingSyncError extends Error {
     displayName: string;
     startDate: string;
     endDate: string;
+    startTime: string | null;
+    endTime: string | null;
   }>;
 
   constructor(
@@ -28,6 +30,33 @@ export function calcApplyDays(start: Date, end: Date): number {
   const diffMs = end.getTime() - start.getTime();
   const days = Math.floor(diffMs / 86400000) + 1;
   return days > 0 ? days : 1;
+}
+
+/**
+ * 判斷兩筆用車預約的「日期＋時間」區間是否重疊：
+ * - 若兩筆皆有明確 startTime 與 endTime，允許同日無重疊時段（例如 09:00-12:00 與 12:00-15:00）
+ * - 若任一筆未填寫時間，視為該日期整天佔用
+ */
+export function doBookingRangesOverlap(
+  a: { startDate: Date; endDate: Date; startTime?: string | null; endTime?: string | null },
+  b: { startDate: Date; endDate: Date; startTime?: string | null; endTime?: string | null },
+): boolean {
+  const aStartDay = a.startDate.toISOString().split('T')[0];
+  const aEndDay = a.endDate.toISOString().split('T')[0];
+  const bStartDay = b.startDate.toISOString().split('T')[0];
+  const bEndDay = b.endDate.toISOString().split('T')[0];
+
+  if (aStartDay > bEndDay || bStartDay > aEndDay) return false;
+
+  const aStartTs = `${aStartDay}T${a.startTime || '00:00'}`;
+  const aEndTs = `${aEndDay}T${a.endTime || '23:59'}`;
+  const bStartTs = `${bStartDay}T${b.startTime || '00:00'}`;
+  const bEndTs = `${bEndDay}T${b.endTime || '23:59'}`;
+
+  if (a.startTime && a.endTime && b.startTime && b.endTime) {
+    return aStartTs < bEndTs && bStartTs < aEndTs;
+  }
+  return aStartTs <= bEndTs && bStartTs <= aEndTs;
 }
 
 /**
@@ -58,13 +87,18 @@ export async function resolveTargetVehicleId(
   return firstActive?.id ?? null;
 }
 
-async function findVehicleBookingConflicts(
-  tx: TxClient,
-  vehicleId: string,
-  startDate: Date,
-  endDate: Date,
-  excludeBookingId?: string,
+export async function findVehicleBookingConflicts(
+  tx: Pick<TxClient, 'carBooking'>,
+  params: {
+    vehicleId: string;
+    startDate: Date;
+    endDate: Date;
+    startTime?: string | null;
+    endTime?: string | null;
+    excludeBookingId?: string;
+  },
 ) {
+  const { vehicleId, startDate, endDate, startTime, endTime, excludeBookingId } = params;
   const rows = await tx.carBooking.findMany({
     where: {
       vehicleId,
@@ -79,13 +113,42 @@ async function findVehicleBookingConflicts(
     orderBy: { startDate: 'asc' },
   });
 
-  return rows.map((r) => ({
-    id: r.id,
-    userId: r.userId,
-    displayName: r.user.displayName,
-    startDate: r.startDate.toISOString().split('T')[0],
-    endDate: r.endDate.toISOString().split('T')[0],
-  }));
+  return rows
+    .filter((r) =>
+      doBookingRangesOverlap(
+        { startDate, endDate, startTime, endTime },
+        {
+          startDate: r.startDate,
+          endDate: r.endDate,
+          startTime: r.startTime,
+          endTime: r.endTime,
+        },
+      ),
+    )
+    .map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      displayName: r.user.displayName,
+      startDate: r.startDate.toISOString().split('T')[0],
+      endDate: r.endDate.toISOString().split('T')[0],
+      startTime: r.startTime ?? null,
+      endTime: r.endTime ?? null,
+    }));
+}
+
+function formatConflictPeriod(c: {
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  endTime: string | null;
+}): string {
+  const timeRange =
+    c.startTime || c.endTime
+      ? ` ${c.startTime || '--:--'}~${c.endTime || '--:--'}`
+      : '';
+  return c.startDate === c.endDate
+    ? `${c.startDate}${timeRange}`
+    : `${c.startDate} ~ ${c.endDate}${timeRange}`;
 }
 
 /**
@@ -101,9 +164,21 @@ export async function syncCalendarEventToBooking(
     endDate: Date | null;
     needsCar: boolean;
     vehicleId?: string | null;
+    carStartTime?: string | null;
+    carEndTime?: string | null;
   },
 ): Promise<string | null> {
-  const { eventId, userId, title, eventDate, endDate, needsCar, vehicleId } = params;
+  const {
+    eventId,
+    userId,
+    title,
+    eventDate,
+    endDate,
+    needsCar,
+    vehicleId,
+    carStartTime,
+    carEndTime,
+  } = params;
 
   const existingBooking = await tx.carBooking.findFirst({
     where: { familyEventId: eventId },
@@ -125,13 +200,14 @@ export async function syncCalendarEventToBooking(
 
   const targetVehicleId = await resolveTargetVehicleId(tx, vehicleId);
   if (!targetVehicleId) {
-    // 系統尚未設定任何啟用車輛時，保留行事曆用車標記但暫不建立預約紀錄
     return null;
   }
 
   const bookingStart = eventDate;
   const bookingEnd = endDate ?? eventDate;
   const applyDays = calcApplyDays(bookingStart, bookingEnd);
+  const nextStartTime = carStartTime ?? null;
+  const nextEndTime = carEndTime ?? null;
 
   if (existingBooking) {
     if (existingBooking.status === 'OUT' || existingBooking.status === 'COMPLETED') {
@@ -144,24 +220,29 @@ export async function syncCalendarEventToBooking(
       if (existingBooking.status === 'OUT') {
         await tx.carBooking.update({
           where: { id: existingBooking.id },
-          data: { purpose: title },
+          data: {
+            purpose: title,
+            startTime: nextStartTime,
+            endTime: nextEndTime,
+          },
         });
       }
       return existingBooking.vehicleId;
     }
 
     if (existingBooking.status === 'RESERVED') {
-      const conflicts = await findVehicleBookingConflicts(
-        tx,
-        targetVehicleId,
-        bookingStart,
-        bookingEnd,
-        existingBooking.id,
-      );
+      const conflicts = await findVehicleBookingConflicts(tx, {
+        vehicleId: targetVehicleId,
+        startDate: bookingStart,
+        endDate: bookingEnd,
+        startTime: nextStartTime,
+        endTime: nextEndTime,
+        excludeBookingId: existingBooking.id,
+      });
       if (conflicts.length > 0) {
         const c = conflicts[0];
         throw new BookingSyncError(
-          `該車輛於此時段已有 ${c.displayName} 的預約（${c.startDate} ~ ${c.endDate}），請更換日期或車輛`,
+          `該車輛於此時段已有 ${c.displayName} 的預約（${formatConflictPeriod(c)}），請更換時段或車輛`,
           409,
           conflicts,
         );
@@ -174,6 +255,8 @@ export async function syncCalendarEventToBooking(
           userId,
           startDate: bookingStart,
           endDate: bookingEnd,
+          startTime: nextStartTime,
+          endTime: nextEndTime,
           applyDays,
           purpose: title,
         },
@@ -182,16 +265,17 @@ export async function syncCalendarEventToBooking(
     }
   }
 
-  const conflicts = await findVehicleBookingConflicts(
-    tx,
-    targetVehicleId,
-    bookingStart,
-    bookingEnd,
-  );
+  const conflicts = await findVehicleBookingConflicts(tx, {
+    vehicleId: targetVehicleId,
+    startDate: bookingStart,
+    endDate: bookingEnd,
+    startTime: nextStartTime,
+    endTime: nextEndTime,
+  });
   if (conflicts.length > 0) {
     const c = conflicts[0];
     throw new BookingSyncError(
-      `該車輛於此時段已有 ${c.displayName} 的預約（${c.startDate} ~ ${c.endDate}），請更換日期或車輛`,
+      `該車輛於此時段已有 ${c.displayName} 的預約（${formatConflictPeriod(c)}），請更換時段或車輛`,
       409,
       conflicts,
     );
@@ -203,6 +287,8 @@ export async function syncCalendarEventToBooking(
       userId,
       startDate: bookingStart,
       endDate: bookingEnd,
+      startTime: nextStartTime,
+      endTime: nextEndTime,
       applyDays,
       purpose: title,
       status: 'RESERVED',
@@ -250,10 +336,12 @@ export async function createCalendarEventForBooking(
     vehicleId: string;
     startDate: Date;
     endDate: Date;
+    startTime?: string | null;
+    endTime?: string | null;
     purpose: string;
   },
 ): Promise<string> {
-  const { userId, userColor, vehicleId, startDate, endDate, purpose } = params;
+  const { userId, userColor, vehicleId, startDate, endDate, startTime, endTime, purpose } = params;
   const isSameDay = startDate.getTime() === endDate.getTime();
 
   const ev = await tx.familyEvent.create({
@@ -266,6 +354,8 @@ export async function createCalendarEventForBooking(
       color: userColor || '#5a7a5a',
       needsCar: true,
       vehicleId,
+      carStartTime: startTime ?? null,
+      carEndTime: endTime ?? null,
       isImportant: false,
     },
     select: { id: true },
@@ -283,11 +373,23 @@ export async function syncBookingUpdatedToCalendarEvent(
     familyEventId: string | null;
     status?: string;
     purpose?: string;
+    vehicleId?: string;
     startDate?: Date;
     endDate?: Date;
+    startTime?: string | null;
+    endTime?: string | null;
   },
 ): Promise<void> {
-  const { familyEventId, status, purpose, startDate, endDate } = params;
+  const {
+    familyEventId,
+    status,
+    purpose,
+    vehicleId,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+  } = params;
   if (!familyEventId) return;
 
   const existing = await tx.familyEvent.findUnique({
@@ -313,9 +415,18 @@ export async function syncBookingUpdatedToCalendarEvent(
   if (purpose !== undefined) {
     updateData.title = purpose;
   }
+  if (vehicleId !== undefined) {
+    updateData.vehicle = { connect: { id: vehicleId } };
+  }
   if (startDate !== undefined && endDate !== undefined) {
     updateData.eventDate = startDate;
     updateData.endDate = startDate.getTime() === endDate.getTime() ? null : endDate;
+  }
+  if (startTime !== undefined) {
+    updateData.carStartTime = startTime;
+  }
+  if (endTime !== undefined) {
+    updateData.carEndTime = endTime;
   }
 
   if (Object.keys(updateData).length > 0) {
