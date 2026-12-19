@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -9,7 +9,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  *
  * 查詢指定日期所有需要用車的行事曆事件與尚未關聯的車輛預約（跨邊衝突偵測）
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const dateParam = searchParams.get('date');
 

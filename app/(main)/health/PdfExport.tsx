@@ -89,6 +89,7 @@ interface HealthStats {
 
 interface PdfExportProps {
   onClose: () => void;
+  userId?: string;
 }
 
 const MEAL_LABELS: Record<string, string> = {
@@ -263,7 +264,7 @@ function drawLineChart(
 
 // ── Component ─────────────────────────────────────────────────
 
-export default function PdfExport({ onClose }: PdfExportProps) {
+export default function PdfExport({ onClose, userId }: PdfExportProps) {
   const [selectedMetrics, setSelectedMetrics] = useState<Set<string>>(
     new Set(['bp', 'hr', 'sugar', 'weight', 'temp', 'oxygen'])
   );
@@ -303,9 +304,10 @@ export default function PdfExport({ onClose }: PdfExportProps) {
 
     try {
       // 1. Fetch
+      const userParam = userId ? `&userId=${encodeURIComponent(userId)}` : '';
       const [recRes, statsRes] = await Promise.all([
-        fetch(`/api/health/records?days=${pdfDays}`),
-        fetch(`/api/health/stats?days=${pdfDays}`),
+        fetch(`/api/health/records?days=${pdfDays}${userParam}`),
+        fetch(`/api/health/stats?days=${pdfDays}${userParam}`),
       ]);
 
       if (!recRes.ok || !statsRes.ok) {

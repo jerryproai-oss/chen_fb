@@ -64,6 +64,24 @@
   margin-top: 2px;
 }
 
+/* ── Remember device ────────────────────────────────────── */
+.rememberRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rememberRow input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
 /* ── Submit button states ───────────────────────────────── */
 .buttonContent {
   display: flex;

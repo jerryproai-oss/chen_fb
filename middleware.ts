@@ -14,6 +14,8 @@ import { NextRequest, NextResponse } from 'next/server';
 const PUBLIC_PATHS = new Set([
   '/login',
   '/api/auth/login',
+  '/terminal/pair',
+  '/api/terminal/pair',
 ]);
 
 /** 路由前綴：不需要認證 */
@@ -26,6 +28,33 @@ const PUBLIC_PREFIXES = [
 
 /** Session cookie 名稱（與 lib/auth/session.ts 一致） */
 const COOKIE_NAME = 'shiri_session';
+
+/** 家庭公用終端 cookie 名稱（與 lib/auth/terminal.ts 一致） */
+const TERMINAL_COOKIE_NAME = 'shiri_terminal';
+
+/** 公用終端模式允許存取的頁面路徑 */
+const TERMINAL_ALLOWED_PATHS = new Set([
+  '/health',
+  '/calendar',
+  '/car',
+  '/contacts',
+  '/almanac',
+  '/terminal/pair',
+]);
+
+/** 公用終端模式允許存取的 API 路徑前綴（細節由各 API 的 withTerminalOrAuth 嚴格驗證） */
+const TERMINAL_ALLOWED_API_PREFIXES = [
+  '/api/me',
+  '/api/family/members',
+  '/api/health',
+  '/api/calendar',
+  '/api/car/vehicles',
+  '/api/car/bookings',
+  '/api/contacts',
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/terminal/pair',
+];
 
 /** 安全 HTTP Headers */
 const SECURITY_HEADERS: [string, string][] = [
@@ -116,10 +145,11 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // 檢查 session cookie 是否存在
+  // 檢查 session cookie 或家庭公用終端 cookie 是否存在
   const sessionToken = request.cookies.get(COOKIE_NAME)?.value;
+  const terminalToken = request.cookies.get(TERMINAL_COOKIE_NAME)?.value;
 
-  if (!sessionToken) {
+  if (!sessionToken && !terminalToken) {
     // API 請求：回傳 401
     if (pathname.startsWith('/api/')) {
       return secureResponse(
@@ -130,6 +160,28 @@ export function middleware(request: NextRequest) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return secureResponse(NextResponse.redirect(loginUrl));
+  }
+
+  // 若僅以家庭公用終端連線（無個人登入 Session），限制存取範圍於家庭共用頁面與 API
+  if (!sessionToken && terminalToken) {
+    if (pathname.startsWith('/api/')) {
+      const apiAllowed = TERMINAL_ALLOWED_API_PREFIXES.some((prefix) =>
+        pathname.startsWith(prefix),
+      );
+      if (!apiAllowed) {
+        return secureResponse(
+          NextResponse.json(
+            { error: '家庭公用終端不開放存取此個人或管理功能' },
+            { status: 401 },
+          ),
+        );
+      }
+      return secureNext();
+    }
+
+    if (!TERMINAL_ALLOWED_PATHS.has(pathname)) {
+      return secureResponse(NextResponse.redirect(new URL('/health', request.url)));
+    }
   }
 
   return secureNext();

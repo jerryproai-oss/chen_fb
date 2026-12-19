@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, withAdmin } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
  * GET /api/car/vehicles
  * 列出所有啟用中的車輛
  */
-export const GET = withAuth(async () => {
+export const GET = withTerminalOrAuth(async () => {
   try {
     const vehicles = await prisma.vehicle.findMany({
       where: { isActive: true },

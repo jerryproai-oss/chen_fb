@@ -75,6 +75,7 @@ export default function ContactsPage() {
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [isTerminal, setIsTerminal] = useState(false);
 
   // ── 載入聯絡人 ─────────────────────────────────
   const fetchContacts = useCallback(async () => {
@@ -97,7 +98,13 @@ export default function ContactsPage() {
   useEffect(() => {
     fetch('/api/me')
       .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d?.id) setCurrentUserId(d.id); })
+      .then(d => {
+        if (d?.id) setCurrentUserId(d.id);
+        if (d?.actorMode === 'terminal') {
+          setIsTerminal(true);
+          setViewMode('shared');
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -234,38 +241,44 @@ export default function ContactsPage() {
               onChange={e => setSearch(e.target.value)}
             />
           </div>
-          <button
-            className={styles.scanBtn}
-            onClick={() => setShowScanner(true)}
-            title="名片掃描"
-          >
-            <Camera size={18} />
-          </button>
-          <button
-            className={styles.addBtn}
-            onClick={() => { setEditingContact(null); setShowForm(true); }}
-            title="新增聯絡人"
-          >
-            <Plus size={20} />
-          </button>
+          {!isTerminal && (
+            <>
+              <button
+                className={styles.scanBtn}
+                onClick={() => setShowScanner(true)}
+                title="名片掃描"
+              >
+                <Camera size={18} />
+              </button>
+              <button
+                className={styles.addBtn}
+                onClick={() => { setEditingContact(null); setShowForm(true); }}
+                title="新增聯絡人"
+              >
+                <Plus size={20} />
+              </button>
+            </>
+          )}
         </div>
 
         {/* 檢視切換 */}
-        <div className={styles.viewTabs}>
-          {([
-            { key: 'all' as ViewMode, label: '全部', icon: Users },
-            { key: 'personal' as ViewMode, label: '我的通訊錄', icon: User },
-            { key: 'shared' as ViewMode, label: '共同通訊錄', icon: Share2 },
-          ]).map(tab => (
-            <button
-              key={tab.key}
-              className={`${styles.viewTab} ${viewMode === tab.key ? styles.viewTabActive : ''}`}
-              onClick={() => setViewMode(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {!isTerminal && (
+          <div className={styles.viewTabs}>
+            {([
+              { key: 'all' as ViewMode, label: '全部', icon: Users },
+              { key: 'personal' as ViewMode, label: '我的通訊錄', icon: User },
+              { key: 'shared' as ViewMode, label: '共同通訊錄', icon: Share2 },
+            ]).map(tab => (
+              <button
+                key={tab.key}
+                className={`${styles.viewTab} ${viewMode === tab.key ? styles.viewTabActive : ''}`}
+                onClick={() => setViewMode(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* 群組篩選 */}
         <div className={styles.groupFilter}>

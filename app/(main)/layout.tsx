@@ -1,37 +1,39 @@
 import { redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth/middleware';
+import { getCurrentActor } from '@/lib/auth/middleware';
 import TopNav from '@/components/nav/TopNav';
 import MobileToolbar from '@/components/nav/MobileToolbar';
 import BottomNav from '@/components/nav/BottomNav';
 import FloatingButton from '@/components/ui/FloatingButton';
 
 /**
- * 主要頁面 layout — 需要認證，包含 TopNav + BottomNav
- * 用於 journal, family, write, posts, profile 等頁面
+ * 主要頁面 layout — 支援個人登入或已授權家庭公用終端
  */
 export default async function MainLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const ctx = await getCurrentUser();
+  const actor = await getCurrentActor();
 
-  if (!ctx) {
+  if (!actor) {
     redirect('/login');
   }
 
+  const actorMode = actor.kind;
+  const terminalName = actor.kind === 'terminal' ? actor.terminal.name : undefined;
+
   return (
     <>
-      <TopNav />
-      <MobileToolbar />
+      <TopNav actorMode={actorMode} terminalName={terminalName} />
+      <MobileToolbar actorMode={actorMode} terminalName={terminalName} />
       <main
         className="mainContent"
         style={{ minHeight: '100vh' }}
       >
         {children}
       </main>
-      <FloatingButton />
-      <BottomNav />
+      {actorMode === 'user' && <FloatingButton />}
+      <BottomNav actorMode={actorMode} />
     </>
   );
 }

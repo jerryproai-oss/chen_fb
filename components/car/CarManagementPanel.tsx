@@ -67,6 +67,9 @@ export default function CarManagementPanel({
   const router = useRouter();
 
   // Data
+  const [isTerminal, setIsTerminal] = useState(false);
+  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string; avatarUrl: string | null }>>([]);
+  const [bookingUserId, setBookingUserId] = useState('');
   const [vehicles, setVehicles] = useState<VehicleInfo[]>([]);
   const [vehicle, setVehicle] = useState<VehicleInfo | null>(null);
   const [bookings, setBookings] = useState<CarBookingItem[]>([]);
@@ -102,10 +105,24 @@ export default function CarManagementPanel({
 
   const fetchData = useCallback(async () => {
     try {
-      const [vRes, bRes] = await Promise.all([
+      const [meRes, vRes, bRes] = await Promise.all([
+        fetch('/api/me'),
         fetch('/api/car/vehicles'),
         fetch('/api/car/bookings'),
       ]);
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        if (meData?.actorMode === 'terminal') {
+          setIsTerminal(true);
+          const mRes = await fetch('/api/family/members');
+          if (mRes.ok) {
+            const mData = await mRes.json();
+            const list = mData.members || [];
+            setFamilyMembers(list);
+            setBookingUserId((prev) => prev || list[0]?.id || '');
+          }
+        }
+      }
       if (vRes.ok) {
         const vData = await vRes.json();
         const list = (vData.vehicles || []) as VehicleInfo[];
@@ -200,6 +217,14 @@ export default function CarManagementPanel({
         purpose: bookingForm.purpose.trim(),
         isRecurring: bookingForm.isRecurring,
       };
+      if (isTerminal) {
+        if (!bookingUserId) {
+          setError('請先選擇要預約的家庭成員');
+          setSaving(false);
+          return;
+        }
+        body.userId = bookingUserId;
+      }
       if (bookingForm.isRecurring) {
         body.recurringType = bookingForm.recurringType;
       }
@@ -427,7 +452,7 @@ export default function CarManagementPanel({
         <span className={styles.quickActionsTitle}>🚗 車輛管理</span>
       </div>
       <div className={styles.quickActionsGrid}>
-        {QUICK_ACTIONS.map((action, idx) => (
+        {(isTerminal ? QUICK_ACTIONS.slice(0, 1) : QUICK_ACTIONS).map((action, idx) => (
           <button
             key={idx}
             type="button"
@@ -442,17 +467,31 @@ export default function CarManagementPanel({
 
       {/* Vehicle Mini Card */}
       {vehicle && (
-        <Link href="/car/vehicle" className={styles.vehicleCard}>
-          <div className={styles.vehicleInfo}>
-            <span className={styles.vehicleName}>{vehicle.name}</span>
-            <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
+        isTerminal ? (
+          <div className={styles.vehicleCard}>
+            <div className={styles.vehicleInfo}>
+              <span className={styles.vehicleName}>{vehicle.name}</span>
+              <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
+            </div>
+            <div className={styles.vehicleMileage}>
+              {vehicle.currentMileage != null
+                ? `${vehicle.currentMileage.toLocaleString()} km`
+                : '— km'}
+            </div>
           </div>
-          <div className={styles.vehicleMileage}>
-            {vehicle.currentMileage != null
-              ? `${vehicle.currentMileage.toLocaleString()} km`
-              : '— km'}
-          </div>
-        </Link>
+        ) : (
+          <Link href="/car/vehicle" className={styles.vehicleCard}>
+            <div className={styles.vehicleInfo}>
+              <span className={styles.vehicleName}>{vehicle.name}</span>
+              <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
+            </div>
+            <div className={styles.vehicleMileage}>
+              {vehicle.currentMileage != null
+                ? `${vehicle.currentMileage.toLocaleString()} km`
+                : '— km'}
+            </div>
+          </Link>
+        )
       )}
 
       {/* Upcoming Bookings */}
@@ -489,22 +528,24 @@ export default function CarManagementPanel({
                 >
                   {BOOKING_STATUS_LABEL[b.status]}
                 </span>
-                <div className={styles.bookingActions}>
-                  {b.status === 'RESERVED' && (
-                    <>
-                      <button type="button" className={styles.actionBtnPrimary} onClick={() => openCheckout(b.id)}>出車</button>
-                      <button type="button" className={styles.actionBtnEdit} onClick={() => openEditBooking(b)}>
-                        <Pencil size={11} />
-                      </button>
-                      <button type="button" className={styles.actionBtnDanger} onClick={() => handleDeleteBooking(b.id)}>
-                        <Trash2 size={11} />
-                      </button>
-                    </>
-                  )}
-                  {b.status === 'OUT' && (
-                    <button type="button" className={styles.actionBtnPrimary} onClick={() => openReturn(b.id)}>還車</button>
-                  )}
-                </div>
+                {!isTerminal && (
+                  <div className={styles.bookingActions}>
+                    {b.status === 'RESERVED' && (
+                      <>
+                        <button type="button" className={styles.actionBtnPrimary} onClick={() => openCheckout(b.id)}>出車</button>
+                        <button type="button" className={styles.actionBtnEdit} onClick={() => openEditBooking(b)}>
+                          <Pencil size={11} />
+                        </button>
+                        <button type="button" className={styles.actionBtnDanger} onClick={() => handleDeleteBooking(b.id)}>
+                          <Trash2 size={11} />
+                        </button>
+                      </>
+                    )}
+                    {b.status === 'OUT' && (
+                      <button type="button" className={styles.actionBtnPrimary} onClick={() => openReturn(b.id)}>還車</button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           ))
@@ -527,6 +568,36 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {isTerminal && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBookingUserId(m.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: '999px',
+                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: bookingUserId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
+                        <span>{m.displayName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>
@@ -612,6 +683,36 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {isTerminal && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBookingUserId(m.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: '999px',
+                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: bookingUserId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
+                        <span>{m.displayName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>
@@ -681,6 +782,36 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {isTerminal && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBookingUserId(m.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: '999px',
+                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: bookingUserId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
+                        <span>{m.displayName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>
@@ -726,6 +857,36 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {isTerminal && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBookingUserId(m.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: '999px',
+                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: bookingUserId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
+                        <span>{m.displayName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>
@@ -771,6 +932,36 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
+              {isTerminal && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBookingUserId(m.id)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 10px',
+                          borderRadius: '999px',
+                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: bookingUserId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
+                        <span>{m.displayName}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>

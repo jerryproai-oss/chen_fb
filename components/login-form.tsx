@@ -23,6 +23,7 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,7 +34,11 @@ export function LoginForm() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          rememberDevice,
+        }),
       });
 
       const data = await res.json();
@@ -122,6 +127,17 @@ export function LoginForm() {
           </button>
         </div>
       </div>
+
+      {/* ── 記住此裝置 ─────────────────────────────────── */}
+      <label className={styles.rememberRow}>
+        <input
+          type="checkbox"
+          checked={rememberDevice}
+          onChange={(e) => setRememberDevice(e.target.checked)}
+          disabled={loading}
+        />
+        <span>保持此裝置登入（30 天免重登）</span>
+      </label>
 
       {/* ── 登入按鈕 ─────────────────────────────────────── */}
       <button

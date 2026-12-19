@@ -1,17 +1,18 @@
 import { NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { prisma } from '@/lib/db/client';
 
 /**
  * GET /api/family/members
- * 回傳所有啟用中的家庭成員（排除自己）
- * 用於 VisibilityPicker 的 SELECTED 模式
+ * 回傳啟用中的家庭成員：
+ * - 個人登入時：排除自己（維持 VisibilityPicker SELECTED 模式相容）
+ * - 家庭公用終端時：回傳全部啟用成員，供點選頭像登記用
  */
-export const GET = withAuth(async ({ user }) => {
+export const GET = withTerminalOrAuth(async (actor) => {
   const members = await prisma.user.findMany({
     where: {
       status: 'ACTIVE',
-      id: { not: user.id },
+      ...(actor.kind === 'user' ? { id: { not: actor.user.id } } : {}),
     },
     select: {
       id: true,
@@ -20,6 +21,8 @@ export const GET = withAuth(async ({ user }) => {
       avatarUrl: true,
       role: true,
       status: true,
+      calendarColor: true,
+      healthFamilyVisible: true,
     },
     orderBy: { displayName: 'asc' },
   });

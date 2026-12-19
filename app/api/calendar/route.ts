@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { getTaiwanHolidays } from '@/lib/holidays';
 import { HOLIDAY_COLORS, CAR_EVENT_COLOR } from '@/lib/constants/calendar-colors';
@@ -81,7 +81,7 @@ function pad2(n: number): string {
  *
  * 取得指定年月的家庭事件（包含當月事件與循環事件）
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const now = new Date();
   const yearParam = searchParams.get('year');
@@ -112,14 +112,22 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     },
   };
 
-  // 非訂閱事件全員可見；私人訂閱 (isShared=false) 僅訂閱建立者可見
-  const visibilityWhere = {
-    OR: [
-      { subscriptionId: null },
-      { subscription: { isShared: true } },
-      { subscription: { userId: user.id } },
-    ],
-  };
+  // 非訂閱事件與共用訂閱全員（含公用終端）可見；私人訂閱 (isShared=false) 僅訂閱建立者本人可見
+  const visibilityWhere =
+    actor.kind === 'terminal'
+      ? {
+          OR: [
+            { subscriptionId: null },
+            { subscription: { isShared: true } },
+          ],
+        }
+      : {
+          OR: [
+            { subscriptionId: null },
+            { subscription: { isShared: true } },
+            { subscription: { userId: actor.user.id } },
+          ],
+        };
 
   try {
     const [rangeEvents, recurringEvents, carBookings] = await Promise.all([
@@ -356,7 +364,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
  *
  * 建立新行事曆事件
  */
-export const POST = withAuth(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -365,6 +373,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   const {
+    authorId: requestedAuthorId,
     title,
     eventDate,
     endDate,
@@ -383,11 +392,39 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     isImportant: isImportantInput,
   } = body;
 
+  let targetUser: { id: string; displayName: string; calendarColor: string | null };
+  if (actor.kind === 'user') {
+    targetUser = {
+      id: actor.user.id,
+      displayName: actor.user.displayName,
+      calendarColor: actor.user.calendarColor,
+    };
+  } else {
+    if (typeof requestedAuthorId !== 'string' || !UUID_PATTERN.test(requestedAuthorId)) {
+      return NextResponse.json(
+        { error: '公用終端新增行程時請先選擇家庭成員' },
+        { status: 400 },
+      );
+    }
+    const member = await prisma.user.findUnique({
+      where: { id: requestedAuthorId },
+      select: { id: true, status: true, displayName: true, calendarColor: true },
+    });
+    if (!member || member.status !== 'ACTIVE') {
+      return NextResponse.json({ error: '找不到選擇的家庭成員' }, { status: 400 });
+    }
+    targetUser = {
+      id: member.id,
+      displayName: member.displayName,
+      calendarColor: member.calendarColor,
+    };
+  }
+
   // 驗證 title（勾選「需要用車」時標題可省略，自動填入「暱稱 用車」）
   const needsCar = needsCarInput === true;
   let eventTitle = typeof title === 'string' ? title.trim() : '';
   if (!eventTitle && needsCar) {
-    eventTitle = `${user.displayName} 用車`;
+    eventTitle = `${targetUser.displayName} 用車`;
   }
   if (!eventTitle) {
     return NextResponse.json({ error: '標題為必填' }, { status: 400 });
@@ -443,8 +480,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     }
   }
 
-  // color 由使用者個人的 calendarColor 決定（不再使用 per-event 顏色）
-  const eventColor = user.calendarColor || '#5a7a5a';
+  // color 由目標成員個人的 calendarColor 決定（不再使用 per-event 顏色）
+  const eventColor = targetUser.calendarColor || '#5a7a5a';
 
   // 驗證 recurringType
   if (isRecurring && recurringType) {
@@ -491,7 +528,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     const newEvent = await prisma.$transaction(async (tx) => {
       const created = await tx.familyEvent.create({
         data: {
-          authorId: user.id,
+          authorId: targetUser.id,
           title: eventTitle,
           description: typeof description === 'string' ? description.trim() : null,
           eventDate: parsedDate,
@@ -514,7 +551,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
 
       const resolvedVehicleId = await syncCalendarEventToBooking(tx, {
         eventId: created.id,
-        userId: user.id,
+        userId: targetUser.id,
         title: eventTitle,
         eventDate: parsedDate,
         endDate: parsedEndDate,
@@ -542,11 +579,12 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId: targetUser.id,
       action: AuditActions.CALENDAR_CREATE,
       resourceType: ResourceTypes.CALENDAR,
       resourceId: newEvent.id,
       outcome: Outcomes.SUCCESS,
+      ...(actor.kind === 'terminal' ? { requestId: `terminal:${actor.terminal.id}` } : {}),
     });
 
     return NextResponse.json({ event: formatEvent(newEvent) }, { status: 201 });
@@ -559,7 +597,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     }
     console.error('[POST /api/calendar] 建立事件失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId: targetUser.id,
       action: AuditActions.CALENDAR_CREATE,
       resourceType: ResourceTypes.CALENDAR,
       resourceId: null,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withAuth, withTerminalOrAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 // ── 常數與驗證規則 ──────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ function trimOrNull(value: unknown): string | null {
  * - group: 篩選群組類別
  * - search: 依姓名 / 電話 / 公司搜尋
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const view = searchParams.get('view') || 'all';
   const group = searchParams.get('group');
@@ -93,19 +93,8 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
 
     let contacts;
 
-    if (view === 'personal') {
-      // 僅回傳使用者自己的聯絡人
-      contacts = await prisma.contact.findMany({
-        where: {
-          userId: user.id,
-          ...groupCondition,
-          ...searchCondition,
-        },
-        include: USER_SELECT,
-        orderBy: { name: 'asc' },
-      });
-    } else if (view === 'shared') {
-      // 回傳所有共享聯絡人
+    // 家庭公用終端：強制僅回傳「共同通訊錄（isShared: true）」，絕不回傳任何個人私人聯絡人
+    if (actor.kind === 'terminal' || view === 'shared') {
       contacts = await prisma.contact.findMany({
         where: {
           isShared: true,
@@ -115,14 +104,24 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
         include: USER_SELECT,
         orderBy: { name: 'asc' },
       });
+    } else if (view === 'personal') {
+      // 僅回傳使用者自己的聯絡人
+      contacts = await prisma.contact.findMany({
+        where: {
+          userId: actor.user.id,
+          ...groupCondition,
+          ...searchCondition,
+        },
+        include: USER_SELECT,
+        orderBy: { name: 'asc' },
+      });
     } else {
       // view === 'all'：回傳個人 + 共享（不重複）
-      // 使用者自己的聯絡人（無論是否共享）＋ 其他人共享的聯絡人
       contacts = await prisma.contact.findMany({
         where: {
           OR: [
-            { userId: user.id },
-            { isShared: true, userId: { not: user.id } },
+            { userId: actor.user.id },
+            { isShared: true, userId: { not: actor.user.id } },
           ],
           ...groupCondition,
           ...searchCondition,

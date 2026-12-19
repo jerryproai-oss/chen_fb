@@ -1066,3 +1066,77 @@
   line-height: 1.55;
   color: var(--color-text);
 }
+
+/* ── 公用終端與家族公開開關 ───────────────────────────────── */
+
+.terminalBanner {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(90, 122, 90, 0.12);
+  border: 1px solid rgba(90, 122, 90, 0.3);
+  color: var(--color-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: var(--space-sm);
+}
+
+.familyVisibleToggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(90, 122, 90, 0.08);
+  border: 1px solid rgba(90, 122, 90, 0.25);
+  margin-bottom: var(--space-sm);
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--color-text);
+}
+
+.familyVisibleToggle input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.familyVisibleDesc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.memberPickerGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.memberPickerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.memberPickerBtn:hover {
+  border-color: var(--color-primary);
+}
+
+.memberPickerBtnActive {
+  border-color: var(--color-primary);
+  background: rgba(90, 122, 90, 0.14);
+  color: var(--color-primary);
+  font-weight: 600;
+}

@@ -63,9 +63,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { username, password } = body as {
+  const { username, password, rememberDevice } = body as {
     username?: unknown;
     password?: unknown;
+    rememberDevice?: unknown;
   };
 
   if (
@@ -169,7 +170,11 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 建立 session ────────────────────────────────────────
-  const { token } = await createSession(user.id, user.passwordVersion);
+  const { token, maxAgeSeconds } = await createSession(
+    user.id,
+    user.passwordVersion,
+    { rememberDevice: rememberDevice === true },
+  );
 
   // ── 更新最近登入時間 ──────────────────────────────────────
   await prisma.user.update({
@@ -212,7 +217,7 @@ export async function POST(request: NextRequest) {
   }
 
   const response = NextResponse.json(responseBody, { status: 200 });
-  const cookie = setSessionCookie(token);
+  const cookie = setSessionCookie(token, maxAgeSeconds);
   response.cookies.set(cookie.name, cookie.value, {
     httpOnly: cookie.httpOnly,
     secure: cookie.secure,

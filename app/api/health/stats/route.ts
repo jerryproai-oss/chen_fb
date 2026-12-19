@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
+import {
+  UUID_PATTERN,
+  canViewHealthData,
+  getDefaultFamilyHealthUserId,
+} from '@/lib/health/access';
 import {
   calcPulsePressure,
   PULSE_PRESSURE_THRESHOLDS,
 } from '@/lib/health/pulse-pressure';
-
-/** UUID v4 格式驗證 */
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * GET /api/health/stats
@@ -22,16 +23,39 @@ const UUID_PATTERN =
  * 回傳每個指標的平均值、最高值、最低值、筆數，
  * 以及異常值統計。
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
 
   // ── 參數解析 ─────────────────────────────────────
   const daysParam = searchParams.get('days');
   const days = Math.min(Math.max(parseInt(daysParam || '30', 10) || 30, 1), 365);
 
-  const targetUserId = searchParams.get('userId') || user.id;
+  let targetUserId: string | null = searchParams.get('userId');
+  if (!targetUserId) {
+    targetUserId =
+      actor.kind === 'user'
+        ? actor.user.id
+        : await getDefaultFamilyHealthUserId();
+  }
 
-  if (targetUserId !== user.id && !UUID_PATTERN.test(targetUserId)) {
+  if (!targetUserId) {
+    return NextResponse.json({
+      days,
+      totalRecords: 0,
+      stats: {
+        bp: { avg_sys: null, avg_dia: null, max_sys: null, max_dia: null, min_sys: null, min_dia: null, avg_pp: null, max_pp: null, min_pp: null, count: 0 },
+        heartRate: { avg: null, max: null, min: null, count: 0 },
+        bloodSugar: { avg: null, max: null, min: null, count: 0 },
+        temperature: { avg: null, max: null, min: null, count: 0 },
+        weight: { avg: null, max: null, min: null, count: 0 },
+        bodyFat: { avg: null, max: null, min: null, count: 0 },
+        oxygenSat: { avg: null, max: null, min: null, count: 0 },
+      },
+      anomalies: { highBp: 0, highPulsePressure: 0, lowPulsePressure: 0, highHr: 0, lowHr: 0, highSugar: 0, fever: 0, lowOxygen: 0 },
+    });
+  }
+
+  if (!UUID_PATTERN.test(targetUserId)) {
     return NextResponse.json(
       { error: '無效的使用者 ID 格式' },
       { status: 400 },
@@ -39,22 +63,12 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   // ── 權限驗證 ─────────────────────────────────────
-  if (targetUserId !== user.id) {
-    const permission = await prisma.healthSharePermission.findUnique({
-      where: {
-        ownerId_viewerId: {
-          ownerId: targetUserId,
-          viewerId: user.id,
-        },
-      },
-    });
-
-    if (!permission) {
-      return NextResponse.json(
-        { error: '您沒有權限查看此使用者的健康記錄' },
-        { status: 403 },
-      );
-    }
+  const allowed = await canViewHealthData(actor, targetUserId);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: '您沒有權限查看此使用者的健康記錄' },
+      { status: 403 },
+    );
   }
 
   // ── 查詢區間 ─────────────────────────────────────

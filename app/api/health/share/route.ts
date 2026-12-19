@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withAuth, withTerminalOrAuth } from '@/lib/auth/middleware';
 
 /** UUID v4 格式驗證 */
 const UUID_PATTERN =
@@ -13,7 +13,31 @@ const UUID_PATTERN =
  * - sharedTo: 我分享給哪些人（我是 owner）
  * - sharedFrom: 哪些人分享給我（我是 viewer）
  */
-export const GET = withAuth(async ({ user }) => {
+export const GET = withTerminalOrAuth(async (actor) => {
+  const familyViewableMembers = await prisma.user.findMany({
+    where: {
+      status: 'ACTIVE',
+      healthFamilyVisible: true,
+      ...(actor.kind === 'user' ? { id: { not: actor.user.id } } : {}),
+    },
+    select: {
+      id: true,
+      displayName: true,
+      avatarUrl: true,
+    },
+    orderBy: { displayName: 'asc' },
+  });
+
+  if (actor.kind === 'terminal') {
+    return NextResponse.json({
+      familyVisible: false,
+      familyViewableMembers,
+      sharedTo: [],
+      sharedFrom: [],
+    });
+  }
+
+  const user = actor.user;
   const [sharedTo, sharedFrom] = await Promise.all([
     // 我分享給誰
     prisma.healthSharePermission.findMany({
@@ -50,6 +74,8 @@ export const GET = withAuth(async ({ user }) => {
   ]);
 
   return NextResponse.json({
+    familyVisible: user.healthFamilyVisible,
+    familyViewableMembers,
     sharedTo: sharedTo.map((s) => ({
       id: s.id,
       viewer: s.viewer,
@@ -61,6 +87,35 @@ export const GET = withAuth(async ({ user }) => {
       createdAt: s.createdAt,
     })),
   });
+});
+
+/**
+ * PATCH /api/health/share
+ *
+ * 切換「是否對全部家庭成員與家庭公用終端開放查看我的健康記錄」
+ */
+export const PATCH = withAuth(async ({ user }, req: NextRequest) => {
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: '無效的請求格式' }, { status: 400 });
+  }
+
+  if (typeof body.familyVisible !== 'boolean') {
+    return NextResponse.json(
+      { error: 'familyVisible 必須為布林值' },
+      { status: 400 },
+    );
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: { healthFamilyVisible: body.familyVisible },
+    select: { healthFamilyVisible: true },
+  });
+
+  return NextResponse.json({ familyVisible: updated.healthFamilyVisible });
 });
 
 /**

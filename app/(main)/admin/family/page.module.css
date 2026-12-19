@@ -402,3 +402,94 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
 }
+
+/* ── 家庭公用終端授權區 ─────────────────────────────────── */
+
+.terminalSection {
+  margin-top: var(--space-xl);
+  background: var(--color-card);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.terminalHeader {
+  margin-bottom: var(--space-md);
+}
+
+.terminalTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--color-text);
+  margin: 0 0 6px;
+}
+
+.terminalSubtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.terminalCreateRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.terminalCreateRow .formInput {
+  flex: 1 1 220px;
+}
+
+.pairLinkBox {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgba(90, 122, 90, 0.08);
+  border: 1px solid rgba(90, 122, 90, 0.25);
+  margin-bottom: var(--space-md);
+}
+
+.pairLinkLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-primary);
+  margin-bottom: 8px;
+}
+
+.pairLinkRow {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.terminalList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terminalEmpty {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin: 4px 0 0;
+}
+
+.terminalItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-bg);
+}
+
+.terminalInfo {
+  min-width: 0;
+  flex: 1;
+}

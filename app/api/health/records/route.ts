@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
-
-/** UUID v4 格式驗證 */
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
+import {
+  UUID_PATTERN,
+  canViewHealthData,
+  getDefaultFamilyHealthUserId,
+  resolveActiveMemberId,
+} from '@/lib/health/access';
 
 /** 合法的 mealTiming 值 */
 const VALID_MEAL_TIMINGS = ['fasting', 'before', 'after'] as const;
@@ -20,29 +22,6 @@ const RANGES = {
   bodyFat: { min: 1, max: 70, label: '體脂率' },
   oxygenSat: { min: 50, max: 100, label: '血氧' },
 } as const;
-
-/**
- * 驗證使用者是否有權查看目標使用者的健康記錄。
- * 若 targetUserId 與 currentUserId 相同，直接回傳 true。
- * 否則查詢 HealthSharePermission 確認授權。
- */
-async function canViewHealthData(
-  currentUserId: string,
-  targetUserId: string,
-): Promise<boolean> {
-  if (currentUserId === targetUserId) return true;
-
-  const permission = await prisma.healthSharePermission.findUnique({
-    where: {
-      ownerId_viewerId: {
-        ownerId: targetUserId,
-        viewerId: currentUserId,
-      },
-    },
-  });
-
-  return !!permission;
-}
 
 /**
  * 驗證數值型指標是否在合法範圍內。
@@ -76,16 +55,28 @@ function validateNumericField(
  * - days: 查詢天數 (預設 30)
  * - userId: 目標使用者 ID (預設為自己，需要 HealthSharePermission 授權)
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
 
   // ── 參數解析 ─────────────────────────────────────
   const daysParam = searchParams.get('days');
   const days = Math.min(Math.max(parseInt(daysParam || '30', 10) || 30, 1), 365);
 
-  const targetUserId = searchParams.get('userId') || user.id;
+  const requestedUserId = searchParams.get('userId');
+  let targetUserId: string | null = requestedUserId;
 
-  if (targetUserId !== user.id && !UUID_PATTERN.test(targetUserId)) {
+  if (!targetUserId) {
+    targetUserId =
+      actor.kind === 'user'
+        ? actor.user.id
+        : await getDefaultFamilyHealthUserId();
+  }
+
+  if (!targetUserId) {
+    return NextResponse.json({ records: [] });
+  }
+
+  if (!UUID_PATTERN.test(targetUserId)) {
     return NextResponse.json(
       { error: '無效的使用者 ID 格式' },
       { status: 400 },
@@ -93,14 +84,12 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   // ── 權限驗證 ─────────────────────────────────────
-  if (targetUserId !== user.id) {
-    const allowed = await canViewHealthData(user.id, targetUserId);
-    if (!allowed) {
-      return NextResponse.json(
-        { error: '您沒有權限查看此使用者的健康記錄' },
-        { status: 403 },
-      );
-    }
+  const allowed = await canViewHealthData(actor, targetUserId);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: '您沒有權限查看此使用者的健康記錄' },
+      { status: 403 },
+    );
   }
 
   // ── 查詢 ─────────────────────────────────────────
@@ -152,7 +141,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
  * - oxygenSat?: number (50–100)
  * - note?: string
  */
-export const POST = withAuth(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
   // ── 解析 Body ────────────────────────────────────
   let body: unknown;
   try {
@@ -165,6 +154,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   const {
+    userId: requestedMemberId,
     recordedAt,
     systolic,
     diastolic,
@@ -177,6 +167,20 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     oxygenSat,
     note,
   } = body as Record<string, unknown>;
+
+  let ownerUserId: string;
+  if (actor.kind === 'user') {
+    ownerUserId = actor.user.id;
+  } else {
+    const resolved = await resolveActiveMemberId(requestedMemberId);
+    if (!resolved) {
+      return NextResponse.json(
+        { error: '公用終端登記時請選擇有效的家庭成員' },
+        { status: 400 },
+      );
+    }
+    ownerUserId = resolved;
+  }
 
   // ── 驗證 recordedAt ──────────────────────────────
   if (typeof recordedAt !== 'string' || !recordedAt.trim()) {
@@ -286,7 +290,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   // ── 建立記錄 ─────────────────────────────────────
   const record = await prisma.healthRecord.create({
     data: {
-      userId: user.id,
+      userId: ownerUserId,
       recordedAt: parsedDate,
       systolic: hasSystolic ? Number(systolic) : null,
       diastolic: hasDiastolic ? Number(diastolic) : null,

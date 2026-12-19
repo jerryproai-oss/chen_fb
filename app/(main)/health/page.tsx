@@ -193,13 +193,21 @@ export default function HealthPage() {
   const [activeGuideId, setActiveGuideId] = useState<HealthGuideId>('bp-inter-arm');
   const [showGuides, setShowGuides] = useState(true);
 
-  // 查看對象（空字串 = 自己）
+  // 身分與公用終端模式
+  const [isTerminal, setIsTerminal] = useState(false);
+  const [terminalName, setTerminalName] = useState('');
+  const [targetMemberId, setTargetMemberId] = useState('');
+
+  // 查看對象（空字串 = 自己；公用終端時為所選家人 ID）
   const [viewingUserId, setViewingUserId] = useState('');
   const isViewingOther = viewingUserId !== '';
 
   // 分享
+  const [familyVisible, setFamilyVisible] = useState(true);
+  const [savingVisibility, setSavingVisibility] = useState(false);
   const [sharedTo, setSharedTo] = useState<ShareUser[]>([]);
   const [sharedFrom, setSharedFrom] = useState<ShareUser[]>([]);
+  const [familyViewableMembers, setFamilyViewableMembers] = useState<ShareUser[]>([]);
   const [allUsers, setAllUsers] = useState<ShareUser[]>([]);
   const [shareUserId, setShareUserId] = useState('');
 
@@ -242,6 +250,9 @@ export default function HealthPage() {
       const res = await fetch('/api/health/share');
       if (res.ok) {
         const data = await res.json();
+        setFamilyVisible(data.familyVisible !== false);
+        const fvList = (data.familyViewableMembers || []) as ShareUser[];
+        setFamilyViewableMembers(fvList);
         // API 回傳 sharedTo: [{ id, viewer: { id, displayName, avatarUrl } }]
         // 轉換成 UI 需要的 [{ id, displayName, avatarUrl }] 格式
         setSharedTo(
@@ -251,13 +262,25 @@ export default function HealthPage() {
             avatarUrl: s.viewer?.avatarUrl as string | null,
           }))
         );
-        setSharedFrom(
-          (data.sharedFrom || []).map((s: Record<string, Record<string, unknown>>) => ({
-            id: s.owner?.id as string,
-            displayName: s.owner?.displayName as string,
-            avatarUrl: s.owner?.avatarUrl as string | null,
-          }))
-        );
+        const sfList = (data.sharedFrom || []).map((s: Record<string, Record<string, unknown>>) => ({
+          id: s.owner?.id as string,
+          displayName: s.owner?.displayName as string,
+          avatarUrl: s.owner?.avatarUrl as string | null,
+        }));
+        setSharedFrom(sfList);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const fetchActorMode = useCallback(async () => {
+    try {
+      const res = await fetch('/api/me');
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.actorMode === 'terminal') {
+          setIsTerminal(true);
+          setTerminalName(data.terminal?.name || '家庭公用終端');
+        }
       }
     } catch { /* ignore */ }
   }, []);
@@ -278,15 +301,31 @@ export default function HealthPage() {
 
   useEffect(() => {
     setLoading(true);
-    Promise.all([fetchRecords(), fetchStats(), fetchShares(), fetchUsers()])
+    Promise.all([fetchActorMode(), fetchRecords(), fetchStats(), fetchShares(), fetchUsers()])
       .finally(() => setLoading(false));
-  }, [fetchRecords, fetchStats, fetchShares, fetchUsers]);
+  }, [fetchActorMode, fetchRecords, fetchStats, fetchShares, fetchUsers]);
+
+  // 合併「對家人公開」與「個別授權給我」的成員名單（去重）
+  const viewableMembers: ShareUser[] = (() => {
+    const map = new Map<string, ShareUser>();
+    for (const m of familyViewableMembers) map.set(m.id, m);
+    for (const m of sharedFrom) map.set(m.id, m);
+    return Array.from(map.values());
+  })();
+
+  // 公用終端模式載入後，預設選取第一位對家人公開的成員
+  useEffect(() => {
+    if (isTerminal && !viewingUserId && viewableMembers.length > 0) {
+      setViewingUserId(viewableMembers[0].id);
+    }
+  }, [isTerminal, viewingUserId, viewableMembers]);
 
   // ── Handlers ───────────────────────────────────────────────
 
   const handleOpenAdd = () => {
     setForm(defaultForm());
     setEditingId(null);
+    setTargetMemberId(viewingUserId || allUsers[0]?.id || viewableMembers[0]?.id || '');
     setError('');
     setShowModal(true);
   };
@@ -321,6 +360,14 @@ export default function HealthPage() {
     setError('');
     try {
       const body: Record<string, unknown> = {};
+      if (isTerminal && !editingId) {
+        if (!targetMemberId) {
+          setError('請先選擇要量測的家庭成員');
+          setSaving(false);
+          return;
+        }
+        body.userId = targetMemberId;
+      }
       // 將本地 datetime-local 值轉換為完整的 ISO 字串（含時區 offset）
       const localDate = new Date(form.recordedAt);
       body.recordedAt = localDate.toISOString();
@@ -351,6 +398,9 @@ export default function HealthPage() {
       }
 
       setShowModal(false);
+      if (isTerminal && targetMemberId && viewableMembers.some((m) => m.id === targetMemberId)) {
+        setViewingUserId(targetMemberId);
+      }
       fetchRecords();
       fetchStats();
     } catch {
@@ -372,7 +422,25 @@ export default function HealthPage() {
   };
 
   const handleExportCSV = () => {
-    window.open(`/api/health/export/csv?days=${days}`, '_blank');
+    const userParam = viewingUserId ? `&userId=${encodeURIComponent(viewingUserId)}` : '';
+    window.open(`/api/health/export/csv?days=${days}${userParam}`, '_blank');
+  };
+
+  const handleToggleFamilyVisible = async (nextVisible: boolean) => {
+    setSavingVisibility(true);
+    try {
+      const res = await fetch('/api/health/share', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ familyVisible: nextVisible }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFamilyVisible(Boolean(data.familyVisible));
+      }
+    } catch { /* ignore */ } finally {
+      setSavingVisibility(false);
+    }
   };
 
   const handleAddShare = async () => {
@@ -456,9 +524,11 @@ export default function HealthPage() {
   return (
     <div className={styles.container}>
       {/* Header */}
-      <Link href="/profile" className={styles.backLink}>
-        <ArrowLeft size={16} /> 個人檔案
-      </Link>
+      {!isTerminal && (
+        <Link href="/profile" className={styles.backLink}>
+          <ArrowLeft size={16} /> 個人檔案
+        </Link>
+      )}
       <div className={styles.header}>
         <h1 className={styles.pageTitle}>
           <Heart size={28} />
@@ -468,17 +538,25 @@ export default function HealthPage() {
         <p className={styles.pageSubtitle}>追蹤您的健康數據，掌握身體狀況</p>
       </div>
 
-      {/* 查看對象切換（有共享給我的成員時顯示）*/}
-      {sharedFrom.length > 0 && (
+      {isTerminal && (
+        <div className={styles.terminalBanner}>
+          🏠 目前為家庭公用終端「<strong>{terminalName}</strong>」模式 · 點選「新增量測」選擇成員頭像即可登記血壓（修改／刪除需以個人帳號登入）
+        </div>
+      )}
+
+      {/* 查看對象切換（個人有可看成員，或公用終端時顯示）*/}
+      {(viewableMembers.length > 0 || isTerminal) && (
         <div className={styles.viewerSelector}>
-          <button
-            type="button"
-            className={`${styles.viewerBtn} ${!isViewingOther ? styles.viewerBtnActive : ''}`}
-            onClick={() => setViewingUserId('')}
-          >
-            👤 我的記錄
-          </button>
-          {sharedFrom.map((u) => (
+          {!isTerminal && (
+            <button
+              type="button"
+              className={`${styles.viewerBtn} ${!isViewingOther ? styles.viewerBtnActive : ''}`}
+              onClick={() => setViewingUserId('')}
+            >
+              👤 我的記錄
+            </button>
+          )}
+          {viewableMembers.map((u) => (
             <button
               key={u.id}
               type="button"
@@ -495,7 +573,8 @@ export default function HealthPage() {
       {/* 查看他人時的提示 */}
       {isViewingOther && (
         <div className={styles.viewingBanner}>
-          👁️ 正在查看 <strong>{sharedFrom.find(u => u.id === viewingUserId)?.displayName}</strong> 的健康記錄（唯讀）
+          👁️ 正在查看 <strong>{viewableMembers.find(u => u.id === viewingUserId)?.displayName || '家庭成員'}</strong> 的健康記錄
+          {isTerminal ? '（新增請點右上角「+ 新增量測」）' : '（唯讀，僅本人可修改／刪除）'}
         </div>
       )}
 
@@ -531,7 +610,7 @@ export default function HealthPage() {
           <button type="button" className={styles.exportBtn} onClick={() => setShowPdfExport(true)}>
             <FileText size={14} /> PDF
           </button>
-          {!isViewingOther && (
+          {(!isViewingOther || isTerminal) && (
             <button type="button" className={styles.addBtn} onClick={handleOpenAdd}>
               <Plus size={16} /> 新增量測
             </button>
@@ -752,7 +831,7 @@ export default function HealthPage() {
           <div className={styles.emptyState}>
             <div className={styles.emptyIcon}><Heart size={48} /></div>
             <div className={styles.emptyText}>{isViewingOther ? '對方尚無健康記錄' : '尚無健康記錄'}</div>
-            {!isViewingOther && (
+            {(!isViewingOther || isTerminal) && (
               <button type="button" className={styles.addBtn} onClick={handleOpenAdd}>
                 <Plus size={16} /> 新增第一筆量測
               </button>
@@ -856,7 +935,7 @@ export default function HealthPage() {
                 )}
               </div>
               {rec.note && <span className={styles.recordNote} title={rec.note}>📝 {rec.note}</span>}
-              {!isViewingOther && (
+              {!isViewingOther && !isTerminal && (
                 <div className={styles.recordActions}>
                   <button type="button" className={styles.recordActionBtn} onClick={() => handleOpenEdit(rec)} title="編輯">
                     <Pencil size={14} />
@@ -977,14 +1056,28 @@ export default function HealthPage() {
         })()}
       </section>
 
-      {/* Share Section — 只在查看自己的記錄時顯示 */}
-      {!isViewingOther && (
+      {/* Share Section — 只在個人登入且查看自己記錄時顯示 */}
+      {!isViewingOther && !isTerminal && (
       <div className={styles.shareCard}>
         <div className={styles.shareTitle}>
-          <Share2 size={18} /> 資料共享
+          <Share2 size={18} /> 家人可見與資料共享
         </div>
+        <label className={styles.familyVisibleToggle}>
+          <input
+            type="checkbox"
+            checked={familyVisible}
+            disabled={savingVisibility}
+            onChange={(e) => handleToggleFamilyVisible(e.target.checked)}
+          />
+          <div>
+            <strong>對全部家庭成員與家用健康站公開我的健康記錄（推薦開啟）</strong>
+            <p className={styles.familyVisibleDesc}>
+              開啟後，所有已登入的家人與家裡公用終端都能檢視您的血壓趨勢與異常提醒，方便彼此關心（僅限家人，不對外網公開；可隨時關閉改為只分享給下方指定成員）。
+            </p>
+          </div>
+        </label>
         <p className={styles.chartDesc}>
-          選擇要共享健康數據的家庭成員。對方可以查看你的健康記錄與統計圖表。
+          若您關閉上方「對全部家庭成員公開」，仍可在下方個別指定授權檢視的成員：
         </p>
         <div className={styles.shareList}>
           {sharedTo.length === 0 && (
@@ -1059,6 +1152,29 @@ export default function HealthPage() {
               {error && (
                 <div style={{ color: '#e53935', fontSize: '13px', marginBottom: '12px', padding: '8px', borderRadius: '8px', background: 'rgba(229,57,53,0.08)' }}>
                   {error}
+                </div>
+              )}
+
+              {/* 公用終端模式：選擇量測的家庭成員 */}
+              {isTerminal && !editingId && (
+                <div className={styles.formSection}>
+                  <div className={styles.formSectionTitle}>👤 誰要量測？（請點選家人頭像）</div>
+                  <div className={styles.memberPickerGrid}>
+                    {(allUsers.length > 0 ? allUsers : viewableMembers).map((u) => {
+                      const active = targetMemberId === u.id;
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          className={`${styles.memberPickerBtn} ${active ? styles.memberPickerBtnActive : ''}`}
+                          onClick={() => setTargetMemberId(u.id)}
+                        >
+                          <Avatar avatarUrl={u.avatarUrl} name={u.displayName} size="sm" />
+                          <span>{u.displayName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -1242,7 +1358,10 @@ export default function HealthPage() {
 
       {/* PDF Export Modal */}
       {showPdfExport && (
-        <PdfExport onClose={() => setShowPdfExport(false)} />
+        <PdfExport
+          onClose={() => setShowPdfExport(false)}
+          userId={viewingUserId || undefined}
+        />
       )}
     </div>
   );

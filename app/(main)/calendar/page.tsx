@@ -140,12 +140,14 @@ export default function CalendarPage() {
   const [deletingInModal, setDeletingInModal] = useState(false);
   // 管理員變更用車帳號與車輛清單
   const [formAuthorId, setFormAuthorId] = useState('');
-  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string }>>([]);
+  const [familyMembers, setFamilyMembers] = useState<Array<{ id: string; displayName: string; avatarUrl?: string | null }>>([]);
   const [vehicles, setVehicles] = useState<Array<{ id: string; name: string; plateNumber: string; isActive: boolean }>>([]);
   const [formVehicleId, setFormVehicleId] = useState('');
   const [carPanelRefreshKey, setCarPanelRefreshKey] = useState(0);
   // Google 匯入/訂閱 Modal
   const [showGoogleImport, setShowGoogleImport] = useState(false);
+
+  const isTerminal = (currentUser as (UserProfile & { actorMode?: string }) | null)?.actorMode === 'terminal';
 
   /** 取得事件的顯示顏色（用車→固定色 / 假日→依類型 / 訂閱→訂閱色 / 一般→作者色） */
   const evColor = useCallback((ev: FamilyEventItem): string => {
@@ -203,7 +205,19 @@ export default function CalendarPage() {
     fetch('/api/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data) setCurrentUser(data);
+        if (data) {
+          setCurrentUser(data);
+          if (data.actorMode === 'terminal') {
+            fetch('/api/family/members')
+              .then((r) => (r.ok ? r.json() : null))
+              .then((mData) => {
+                if (mData?.members) {
+                  setFamilyMembers(mData.members);
+                }
+              })
+              .catch(() => {});
+          }
+        }
       })
       .catch(() => {});
 
@@ -252,8 +266,9 @@ export default function CalendarPage() {
     fetchMonthEvents(currentYear, currentMonth);
   }, [currentYear, currentMonth, fetchMonthEvents]);
 
-  // 進入行事曆頁時於背景檢查超過 30 分鐘未同步的訂閱（靜默更新，不影響畫面操作）
+  // 進入行事曆頁時於背景檢查超過 30 分鐘未同步的訂閱（靜默更新，公用終端不觸發）
   useEffect(() => {
+    if (!currentUser || isTerminal) return;
     if (autoSyncTriggeredRef.current) return;
     autoSyncTriggeredRef.current = true;
 
@@ -272,7 +287,7 @@ export default function CalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [fetchMonthEvents]);
+  }, [fetchMonthEvents, currentUser, isTerminal]);
 
   // ── 導航 ──────────────────────────────────────────────────
 
@@ -355,10 +370,13 @@ export default function CalendarPage() {
     setFormIsImportant(false);
     setCarConflicts([]);
     setCarConflictConfirmed(false);
+    setFormAuthorId(isTerminal ? (familyMembers[0]?.id || '') : '');
     setIsModalOpen(true);
   }
 
   function handleOpenEditModal(event: FamilyEventItem) {
+    // 公用終端僅支援檢視與新增，不開放修改或刪除他人行程
+    if (isTerminal) return;
     // CarBooking 或國定假日事件不走 FamilyEvent 編輯流程
     if (event.id.startsWith('carbooking_') || event.id.startsWith('holiday_')) return;
     // Google 訂閱鏡像事件請於 Google 訂閱管理視窗操作
@@ -410,8 +428,16 @@ export default function CalendarPage() {
 
   async function handleSubmitEvent(e: React.FormEvent) {
     e.preventDefault();
+    const selectedTerminalMember = isTerminal
+      ? familyMembers.find((m) => m.id === formAuthorId)
+      : null;
+    if (isTerminal && !editingEvent && !selectedTerminalMember) {
+      alert('請先選擇要建立行程的家庭成員');
+      return;
+    }
+    const actorName = selectedTerminalMember?.displayName || currentUser?.displayName || '';
     // 如果勾了「需要用車」且標題為空，自動填入「暱稱 用車」
-    const effectiveTitle = formTitle.trim() || (formNeedsCar && currentUser ? `${currentUser.displayName} 用車` : '');
+    const effectiveTitle = formTitle.trim() || (formNeedsCar && actorName ? `${actorName} 用車` : '');
     if (!effectiveTitle || !formDate) {
       alert('請填寫標題與日期');
       return;
@@ -437,8 +463,10 @@ export default function CalendarPage() {
         isImportant: formIsImportant,
       };
 
-      // 管理員編輯用車事件時，若變更了用車帳號，帶上 authorId
-      if (editingEvent && currentUser?.role === 'ADMIN' && formNeedsCar && formAuthorId && formAuthorId !== editingEvent.authorId) {
+      // 公用終端新增行程，或管理員編輯用車事件時，帶上 authorId
+      if (isTerminal && !editingEvent && formAuthorId) {
+        payload.authorId = formAuthorId;
+      } else if (editingEvent && currentUser?.role === 'ADMIN' && formNeedsCar && formAuthorId && formAuthorId !== editingEvent.authorId) {
         payload.authorId = formAuthorId;
       }
 
@@ -724,13 +752,15 @@ export default function CalendarPage() {
             <h1 className={styles.pageTitle}>家庭行事曆 <HelpGuide content={calendarHelp} /></h1>
             <p className={styles.pageSubtitle}>掌握家人的重要日子與行程安排</p>
           </div>
-          <button
-            type="button"
-            className={styles.googleImportBtn}
-            onClick={() => setShowGoogleImport(true)}
-          >
-            <Link2 size={15} /> Google 匯入 / 訂閱
-          </button>
+          {!isTerminal && (
+            <button
+              type="button"
+              className={styles.googleImportBtn}
+              onClick={() => setShowGoogleImport(true)}
+            >
+              <Link2 size={15} /> Google 匯入 / 訂閱
+            </button>
+          )}
         </div>
       </div>
 
@@ -1250,6 +1280,34 @@ export default function CalendarPage() {
             </div>
 
             <form onSubmit={handleSubmitEvent}>
+              {/* 公用終端模式：點選誰的行程 */}
+              {isTerminal && !editingEvent && (
+                <div className={styles.formGroup}>
+                  <label className={styles.label}>誰的行程？（請點選成員） *</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {familyMembers.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setFormAuthorId(m.id)}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: '999px',
+                          border: formAuthorId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
+                          background: formAuthorId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
+                          color: formAuthorId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
+                          fontSize: '13px',
+                          fontWeight: formAuthorId === m.id ? 600 : 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {m.displayName}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* 標題 */}
               <div className={styles.formGroup}>
                 <label className={styles.label} htmlFor="event-title">
@@ -1827,10 +1885,11 @@ function EventsSection({
       ) : (
         <div className={styles.eventsList}>
           {events.map((event) => {
+            const isTerminalActor = (currentUser as (UserProfile & { actorMode?: string }) | null)?.actorMode === 'terminal';
             const isOwner = currentUser && currentUser.id === event.authorId;
             const isAdmin = currentUser && currentUser.role === 'ADMIN';
             const isSubscriptionEvent = Boolean(event.subscriptionId);
-            const canEdit = !isSubscriptionEvent && (isOwner || (isAdmin && event.needsCar));
+            const canEdit = !isTerminalActor && !isSubscriptionEvent && (isOwner || (isAdmin && event.needsCar));
             const isPastEvent = (event.endDate || event.eventDate) < today;
             return (
               <div

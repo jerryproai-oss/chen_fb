@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import {
   createCalendarEventForBooking,
   findVehicleBookingConflicts,
 } from '@/lib/car/booking-sync';
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VALID_STATUSES = ['RESERVED', 'OUT', 'COMPLETED', 'CANCELLED'] as const;
@@ -16,7 +18,7 @@ const VALID_RECURRING_TYPES = ['WEEKLY', 'BIWEEKLY', 'MONTHLY'] as const;
  * GET /api/car/bookings
  * 列出預約（支援 vehicleId, userId, month/year, status 篩選）
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
   const userId = searchParams.get('userId');
@@ -169,7 +171,7 @@ function getNextOccurrence(date: Date, recurringType: string): Date {
  * POST /api/car/bookings
  * 新增預約（所有登入使用者皆可）
  */
-export const POST = withAuth(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -177,8 +179,25 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     return NextResponse.json({ error: '無效的請求格式' }, { status: 400 });
   }
 
-  const { vehicleId, startDate, endDate, startTime, endTime, purpose,
+  const { userId: requestedUserId, vehicleId, startDate, endDate, startTime, endTime, purpose,
     isRecurring = false, recurringType, recurringEndDate } = body;
+
+  let targetUserId: string;
+  if (actor.kind === 'user') {
+    targetUserId = actor.user.id;
+  } else {
+    if (typeof requestedUserId !== 'string' || !UUID_PATTERN.test(requestedUserId)) {
+      return NextResponse.json({ error: '公用終端預約用車時請先選擇用車成員' }, { status: 400 });
+    }
+    const member = await prisma.user.findUnique({
+      where: { id: requestedUserId },
+      select: { id: true, status: true },
+    });
+    if (!member || member.status !== 'ACTIVE') {
+      return NextResponse.json({ error: '找不到選擇的家庭成員' }, { status: 400 });
+    }
+    targetUserId = member.id;
+  }
 
   // 驗證必填
   if (!vehicleId || typeof vehicleId !== 'string') {
@@ -259,7 +278,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
 
   try {
     const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
+      where: { id: targetUserId },
       select: { calendarColor: true },
     });
     const userCalendarColor = dbUser?.calendarColor ?? null;
@@ -267,7 +286,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     // 同一交易內建立預約與對應行事曆行程（雙向連動）
     const { parentBooking, childBookings } = await prisma.$transaction(async (tx) => {
       const parentEventId = await createCalendarEventForBooking(tx, {
-        userId: user.id,
+        userId: targetUserId,
         userColor: userCalendarColor,
         vehicleId,
         startDate: parsedStart,
@@ -280,7 +299,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
       const parent = await tx.carBooking.create({
         data: {
           vehicleId,
-          userId: user.id,
+          userId: targetUserId,
           startDate: parsedStart,
           endDate: parsedEnd,
           startTime: parsedStartTime,
@@ -320,7 +339,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
 
           const childDays = calcApplyDays(occ.start, occ.end);
           const childEventId = await createCalendarEventForBooking(tx, {
-            userId: user.id,
+            userId: targetUserId,
             userColor: userCalendarColor,
             vehicleId,
             startDate: occ.start,
@@ -333,7 +352,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
           const child = await tx.carBooking.create({
             data: {
               vehicleId,
-              userId: user.id,
+              userId: targetUserId,
               startDate: occ.start,
               endDate: occ.end,
               startTime: parsedStartTime,
@@ -356,11 +375,12 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId: targetUserId,
       action: AuditActions.CAR_BOOKING_CREATE,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: parentBooking.id,
       outcome: Outcomes.SUCCESS,
+      ...(actor.kind === 'terminal' ? { requestId: `terminal:${actor.terminal.id}` } : {}),
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -393,7 +413,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/bookings] 建立失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId: targetUserId,
       action: AuditActions.CAR_BOOKING_CREATE,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: null,

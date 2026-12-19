@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAuthAllowRestricted } from '@/lib/auth/middleware';
+import { withAuth, withTerminalOrAuth } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { VALID_PALETTE_HEXES } from '@/lib/constants/calendar-colors';
 
@@ -9,22 +9,43 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * GET /api/me
  *
- * 取得目前登入使用者的基本資訊。
+ * 取得目前登入使用者（或已授權家庭公用終端）的基本資訊。
  * 回傳不含 passwordHash 等敏感欄位。
  */
-export const GET = withAuthAllowRestricted(async ({ user }) => {
-  return NextResponse.json({
-    id: user.id,
-    username: user.username,
-    displayName: user.displayName,
-    role: user.role,
-    avatarUrl: user.avatarUrl,
-    calendarColor: user.calendarColor,
-    birthday: user.birthday ? user.birthday.toISOString().split('T')[0] : null,
-    mustChangePassword: user.mustChangePassword,
-    createdAt: user.createdAt,
-  });
-});
+export const GET = withTerminalOrAuth(
+  async (actor) => {
+    if (actor.kind === 'terminal') {
+      return NextResponse.json({
+        actorMode: 'terminal',
+        id: null,
+        username: null,
+        displayName: actor.terminal.name,
+        role: 'TERMINAL',
+        avatarUrl: null,
+        calendarColor: null,
+        terminal: {
+          id: actor.terminal.id,
+          name: actor.terminal.name,
+        },
+      });
+    }
+
+    const { user } = actor;
+    return NextResponse.json({
+      actorMode: 'user',
+      id: user.id,
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+      avatarUrl: user.avatarUrl,
+      calendarColor: user.calendarColor,
+      birthday: user.birthday ? user.birthday.toISOString().split('T')[0] : null,
+      mustChangePassword: user.mustChangePassword,
+      createdAt: user.createdAt,
+    });
+  },
+  { allowRestricted: true },
+);
 
 /**
  * PATCH /api/me

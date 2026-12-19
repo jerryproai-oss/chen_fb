@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
+import {
+  UUID_PATTERN,
+  canViewHealthData,
+  getDefaultFamilyHealthUserId,
+} from '@/lib/health/access';
 import { calcPulsePressure } from '@/lib/health/pulse-pressure';
-
-/** UUID v4 格式驗證 */
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** mealTiming 中文映射 */
 const MEAL_TIMING_LABELS: Record<string, string> = {
@@ -34,16 +35,22 @@ function csvEscape(value: string): string {
  * - days: 匯出天數 (預設 90)
  * - userId: 目標使用者 ID (預設為自己)
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
 
   // ── 參數解析 ─────────────────────────────────────
   const daysParam = searchParams.get('days');
   const days = Math.min(Math.max(parseInt(daysParam || '90', 10) || 90, 1), 365);
 
-  const targetUserId = searchParams.get('userId') || user.id;
+  let targetUserId: string | null = searchParams.get('userId');
+  if (!targetUserId) {
+    targetUserId =
+      actor.kind === 'user'
+        ? actor.user.id
+        : await getDefaultFamilyHealthUserId();
+  }
 
-  if (targetUserId !== user.id && !UUID_PATTERN.test(targetUserId)) {
+  if (!targetUserId || !UUID_PATTERN.test(targetUserId)) {
     return NextResponse.json(
       { error: '無效的使用者 ID 格式' },
       { status: 400 },
@@ -51,22 +58,12 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   }
 
   // ── 權限驗證 ─────────────────────────────────────
-  if (targetUserId !== user.id) {
-    const permission = await prisma.healthSharePermission.findUnique({
-      where: {
-        ownerId_viewerId: {
-          ownerId: targetUserId,
-          viewerId: user.id,
-        },
-      },
-    });
-
-    if (!permission) {
-      return NextResponse.json(
-        { error: '您沒有權限匯出此使用者的健康記錄' },
-        { status: 403 },
-      );
-    }
+  const allowed = await canViewHealthData(actor, targetUserId);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: '您沒有權限匯出此使用者的健康記錄' },
+      { status: 403 },
+    );
   }
 
   // ── 查詢記錄 ─────────────────────────────────────

@@ -10,11 +10,18 @@ import styles from './MobileToolbar.module.css';
  * 手機版工具列 — 顯示在頁面頂部
  * 包含搜尋和通知按鈕（桌機版隱藏，因為 TopNav 已有）
  */
-export default function MobileToolbar() {
+export default function MobileToolbar({
+  actorMode = 'user',
+  terminalName,
+}: {
+  actorMode?: 'user' | 'terminal';
+  terminalName?: string;
+}) {
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
+    if (actorMode === 'terminal') return;
     let isMounted = true;
 
     const fetchCount = async () => {
@@ -38,7 +45,20 @@ export default function MobileToolbar() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [pathname]);
+  }, [pathname, actorMode]);
+
+  if (actorMode === 'terminal') {
+    return (
+      <div className={styles.toolbar}>
+        <span style={{ fontSize: '12px', color: 'var(--color-primary)', fontWeight: 600, marginRight: 'auto' }}>
+          🏠 {terminalName || '家庭公用終端'}
+        </span>
+        <Link href="/login" style={{ fontSize: '12px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: 500 }}>
+          個人登入
+        </Link>
+      </div>
+    );
+  }
 
   // 在搜尋頁和通知頁不顯示
   if (pathname.startsWith('/search') || pathname.startsWith('/notifications')) {

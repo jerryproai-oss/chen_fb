@@ -222,6 +222,12 @@ model User {
   vaultSessionsOwned  VaultSession[] @relation("vaultSessionOwner")
   vaultSessionsCaller VaultSession[] @relation("vaultSessionCaller")
 
+  // ── 健康記錄設定 ────────────────
+  healthFamilyVisible Boolean @default(true) @map("health_family_visible")
+
+  // ── 家庭公用終端 ────────────────
+  createdTerminals FamilyTerminal[] @relation("terminalCreator")
+
   @@map("users")
 }
 
@@ -235,6 +241,7 @@ model Session {
   absoluteExpiresAt DateTime  @map("absolute_expires_at")
   revokedAt         DateTime? @map("revoked_at")
   passwordVersion   Int       @map("password_version")
+  idleSeconds       Int       @default(86400) @map("idle_seconds")
   restricted        Boolean   @default(false)
   createdAt         DateTime  @default(now()) @map("created_at")
 
@@ -243,6 +250,28 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+// ── 家庭公用終端（客廳平板／公用電腦免帳密授權）──────────────
+
+model FamilyTerminal {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String
+  tokenHash        String?   @unique @map("token_hash")
+  pairingCodeHash  String?   @unique @map("pairing_code_hash")
+  pairingExpiresAt DateTime? @map("pairing_expires_at")
+  pairedAt         DateTime? @map("paired_at")
+  lastUsedAt       DateTime? @map("last_used_at")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdById      String    @map("created_by_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  createdBy User @relation("terminalCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("family_terminals")
 }
 
 model AuditEvent {

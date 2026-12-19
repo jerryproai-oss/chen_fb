@@ -2,6 +2,11 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Session, User } from '@prisma/client';
 import { COOKIE_NAME, validateSession } from '@/lib/auth/session';
+import {
+  TERMINAL_COOKIE_NAME,
+  validateTerminal,
+  type VerifiedTerminal,
+} from '@/lib/auth/terminal';
 
 // ── 型別定義 ─────────────────────────────────────────────────
 
@@ -10,6 +15,11 @@ export type AuthenticatedContext = {
   user: User;
   session: Session;
 };
+
+/** 支援「個人登入」或「已授權家庭公用終端」的請求上下文 */
+export type ActorContext =
+  | { kind: 'user'; user: User; session: Session }
+  | { kind: 'terminal'; terminal: VerifiedTerminal };
 
 // ── 自訂錯誤 ─────────────────────────────────────────────────
 
@@ -148,6 +158,65 @@ export async function getCurrentUser(): Promise<AuthenticatedContext | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * 取得當前請求身分（優先個人登入 Session，否則檢查已授權的家庭公用終端）。
+ * 不會拋出錯誤，適用於 Layout 與 Server Components。
+ */
+export async function getCurrentActor(): Promise<ActorContext | null> {
+  try {
+    const cookieStore = await cookies();
+    const sessionToken = cookieStore.get(COOKIE_NAME)?.value;
+    if (sessionToken) {
+      const result = await validateSession(sessionToken);
+      if (result) {
+        return { kind: 'user', user: result.user, session: result.session };
+      }
+    }
+
+    const terminalToken = cookieStore.get(TERMINAL_COOKIE_NAME)?.value;
+    if (terminalToken) {
+      const terminal = await validateTerminal(terminalToken);
+      if (terminal) {
+        return { kind: 'terminal', terminal };
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 要求為「已登入個人帳號」或「已授權家庭公用終端」。
+ */
+export async function requireTerminalOrAuth(options?: {
+  allowRestricted?: boolean;
+}): Promise<ActorContext> {
+  const cookieStore = await cookies();
+  const sessionToken = cookieStore.get(COOKIE_NAME)?.value;
+
+  if (sessionToken) {
+    const result = await validateSession(sessionToken);
+    if (result) {
+      if (!options?.allowRestricted && result.user.mustChangePassword) {
+        throw new AuthError(403, '請先更改密碼');
+      }
+      return { kind: 'user', user: result.user, session: result.session };
+    }
+  }
+
+  const terminalToken = cookieStore.get(TERMINAL_COOKIE_NAME)?.value;
+  if (terminalToken) {
+    const terminal = await validateTerminal(terminalToken);
+    if (terminal) {
+      return { kind: 'terminal', terminal };
+    }
+  }
+
+  throw new AuthError(401, '未登入或終端尚未授權');
 }
 
 // ── CSRF Origin 驗證 ─────────────────────────────────────────
@@ -309,6 +378,29 @@ export function withAuthAllowRestricted(
       if (originError) return originError;
 
       const ctx = await requireAuthAllowRestricted();
+      return await handler(ctx, req, routeCtx);
+    } catch (e) {
+      if (e instanceof AuthError) return e.response;
+      throw e;
+    }
+  };
+}
+
+/**
+ * 包裝允許「家庭公用終端」或「已登入使用者」存取的 route handler。
+ * 僅用於明確開放給家庭公用終端的功能端點（健康／行事曆／用車預約／家族通訊錄），
+ * handler 內仍須依 ctx.kind === 'terminal' 執行嚴格的資料範圍與操作權限控管。
+ */
+export function withTerminalOrAuth(
+  handler: (ctx: ActorContext, req: NextRequest, routeCtx: RouteContext) => Promise<NextResponse>,
+  options?: { allowRestricted?: boolean },
+) {
+  return async (req: NextRequest, routeCtx: RouteContext) => {
+    try {
+      const originError = validateOrigin(req);
+      if (originError) return originError;
+
+      const ctx = await requireTerminalOrAuth(options);
       return await handler(ctx, req, routeCtx);
     } catch (e) {
       if (e instanceof AuthError) return e.response;

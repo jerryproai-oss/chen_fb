@@ -14,6 +14,9 @@ const SESSION_MAX_SECONDS = Number(
   process.env.SESSION_MAX_SECONDS ?? '604800',
 );
 
+/** 「保持此裝置登入」延長效期（秒），30 天 */
+export const REMEMBER_DEVICE_SECONDS = 30 * 24 * 60 * 60;
+
 // ── Cookie 設定 ──────────────────────────────────────────────
 
 /** Session cookie 名稱 */
@@ -56,24 +59,27 @@ export function hashToken(token: string): string {
 export async function createSession(
   userId: string,
   passwordVersion: number,
-): Promise<{ token: string; session: Session }> {
+  options?: { rememberDevice?: boolean },
+): Promise<{ token: string; session: Session; maxAgeSeconds: number }> {
   const token = generateToken();
   const tokenHashValue = hashToken(token);
   const now = new Date();
+  const remember = options?.rememberDevice === true;
+  const idleSeconds = remember ? REMEMBER_DEVICE_SECONDS : SESSION_IDLE_SECONDS;
+  const maxSeconds = remember ? REMEMBER_DEVICE_SECONDS : SESSION_MAX_SECONDS;
 
   const session = await prisma.session.create({
     data: {
       userId,
       tokenHash: tokenHashValue,
-      expiresAt: new Date(now.getTime() + SESSION_IDLE_SECONDS * 1000),
-      absoluteExpiresAt: new Date(
-        now.getTime() + SESSION_MAX_SECONDS * 1000,
-      ),
+      expiresAt: new Date(now.getTime() + idleSeconds * 1000),
+      absoluteExpiresAt: new Date(now.getTime() + maxSeconds * 1000),
       passwordVersion,
+      idleSeconds,
     },
   });
 
-  return { token, session };
+  return { token, session, maxAgeSeconds: maxSeconds };
 }
 
 /**
@@ -120,8 +126,9 @@ export async function validateSession(
   if (session.passwordVersion !== session.user.passwordVersion) return null;
 
   // 滑動式延長：計算新的 expiresAt，但不超過 absoluteExpiresAt
+  const idleSec = session.idleSeconds > 0 ? session.idleSeconds : SESSION_IDLE_SECONDS;
   const newExpiresAt = new Date(
-    now.getTime() + SESSION_IDLE_SECONDS * 1000,
+    now.getTime() + idleSec * 1000,
   );
   const cappedExpiresAt =
     newExpiresAt > session.absoluteExpiresAt
@@ -196,7 +203,7 @@ function isSecureCookie(): boolean {
  * @param token - 原始 session token
  * @returns 可直接傳給 cookies().set() 的參數物件
  */
-export function setSessionCookie(token: string) {
+export function setSessionCookie(token: string, maxAgeSeconds?: number) {
   return {
     name: COOKIE_NAME,
     value: token,
@@ -204,7 +211,7 @@ export function setSessionCookie(token: string) {
     secure: isSecureCookie(),
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: SESSION_MAX_SECONDS,
+    maxAge: maxAgeSeconds ?? SESSION_MAX_SECONDS,
   };
 }
 

@@ -22,6 +22,7 @@ import {
   X,
   LayoutGrid,
   Wallet,
+  LogIn,
 } from 'lucide-react';
 import styles from './BottomNav.module.css';
 
@@ -31,6 +32,20 @@ const MAIN_ITEMS = [
   { href: '/journal', label: '手札', icon: BookOpen },
   { href: '/family', label: '動態', icon: Users },
   { href: '/calendar', label: '行事曆', icon: Calendar },
+] as const;
+
+/** 公用終端模式主要 4 個 tab */
+const TERMINAL_MAIN_ITEMS = [
+  { href: '/health', label: '健康', icon: Heart },
+  { href: '/calendar', label: '行事曆', icon: Calendar },
+  { href: '/car', label: '用車', icon: Car },
+  { href: '/contacts', label: '通訊錄', icon: Users },
+] as const;
+
+/** 公用終端「更多」選單 */
+const TERMINAL_MORE_ITEMS = [
+  { href: '/almanac', label: '農民曆', icon: Moon },
+  { href: '/login', label: '個人登入', icon: LogIn },
 ] as const;
 
 /** 「更多」選單內的功能 */
@@ -53,10 +68,17 @@ const MORE_ITEMS = [
  * 底部導航列 — 手機版
  * 固定 4 個 tab + 「更多」展開選單
  */
-export default function BottomNav() {
+export default function BottomNav({
+  actorMode = 'user',
+}: {
+  actorMode?: 'user' | 'terminal';
+}) {
   const pathname = usePathname();
   const [showMore, setShowMore] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
+
+  const mainItems = actorMode === 'terminal' ? TERMINAL_MAIN_ITEMS : MAIN_ITEMS;
+  const moreItems = actorMode === 'terminal' ? TERMINAL_MORE_ITEMS : MORE_ITEMS;
 
   // 路由變化時關閉選單
   useEffect(() => {
@@ -77,8 +99,8 @@ export default function BottomNav() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showMore]);
 
-  // 判斷「更多」按鈕是否高亮（當前路徑在 MORE_ITEMS 中）
-  const isMoreActive = MORE_ITEMS.some(({ href }) => pathname.startsWith(href));
+  // 判斷「更多」按鈕是否高亮（當前路徑在 moreItems 中）
+  const isMoreActive = moreItems.some(({ href }) => pathname.startsWith(href));
 
   return (
     <>
@@ -102,7 +124,7 @@ export default function BottomNav() {
               </button>
             </div>
             <div className={styles.moreGrid}>
-              {MORE_ITEMS.map(({ href, label, icon: Icon }) => {
+              {moreItems.map(({ href, label, icon: Icon }) => {
                 const isActive = pathname.startsWith(href);
                 return (
                   <Link
@@ -125,7 +147,7 @@ export default function BottomNav() {
 
       {/* 底部導航 */}
       <nav className={styles.bottomNav} aria-label="主要導航">
-        {MAIN_ITEMS.map(({ href, label, icon: Icon }) => {
+        {mainItems.map(({ href, label, icon: Icon }) => {
           const isActive = pathname.startsWith(href);
           return (
             <Link

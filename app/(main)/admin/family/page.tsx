@@ -12,6 +12,10 @@ import {
   Eye,
   EyeOff,
   Pencil,
+  Monitor,
+  Copy,
+  Link2,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import Avatar from '@/components/ui/Avatar';
@@ -31,6 +35,18 @@ interface FamilyMember {
   familyTitle: string | null;
   lastLoginAt: string | null;
   createdAt: string;
+}
+
+interface FamilyTerminalItem {
+  id: string;
+  name: string;
+  pairedAt: string | null;
+  pairingExpiresAt: string | null;
+  lastUsedAt: string | null;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+  createdBy?: { displayName: string };
 }
 
 /**
@@ -71,6 +87,27 @@ export default function AdminFamilyPage() {
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
+  // ── 家庭公用終端管理 ───────────────────────────
+  const [terminals, setTerminals] = useState<FamilyTerminalItem[]>([]);
+  const [terminalName, setTerminalName] = useState('');
+  const [terminalLoading, setTerminalLoading] = useState(false);
+  const [terminalError, setTerminalError] = useState('');
+  const [terminalSuccess, setTerminalSuccess] = useState('');
+  const [generatedPairUrl, setGeneratedPairUrl] = useState('');
+  const [copiedPairUrl, setCopiedPairUrl] = useState(false);
+
+  async function loadTerminals() {
+    try {
+      const res = await fetch('/api/admin/terminals');
+      if (res.ok) {
+        const data = await res.json();
+        setTerminals(data.terminals || []);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   // ── 載入家人列表 ──────────────────────────────
   async function loadMembers() {
     try {
@@ -91,8 +128,59 @@ export default function AdminFamilyPage() {
 
   useEffect(() => {
     loadMembers();
+    loadTerminals();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleCreateTerminal(mode: 'pairing' | 'direct') {
+    const trimmed = terminalName.trim();
+    if (!trimmed) {
+      setTerminalError('請先輸入裝置名稱（例如：客廳公用平板）');
+      return;
+    }
+    setTerminalLoading(true);
+    setTerminalError('');
+    setTerminalSuccess('');
+    setGeneratedPairUrl('');
+
+    try {
+      const res = await fetch('/api/admin/terminals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: trimmed, mode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || '建立失敗');
+      }
+      setTerminalName('');
+      if (mode === 'pairing' && data.pairingPath) {
+        const fullUrl = `${window.location.origin}${data.pairingPath}`;
+        setGeneratedPairUrl(fullUrl);
+        setTerminalSuccess(`已產生「${trimmed}」的一次性綁定連結（15 分鐘內有效）`);
+      } else {
+        setTerminalSuccess(`已直接將目前這台裝置綁定為「${trimmed}」！`);
+      }
+      loadTerminals();
+    } catch (err) {
+      setTerminalError(err instanceof Error ? err.message : '操作失敗');
+    } finally {
+      setTerminalLoading(false);
+    }
+  }
+
+  async function handleRevokeTerminal(t: FamilyTerminalItem) {
+    if (!confirm(`確定撤銷「${t.name}」的家庭公用終端授權嗎？撤銷後該裝置將無法免登入存取。`)) return;
+    setTerminalError('');
+    try {
+      const res = await fetch(`/api/admin/terminals/${t.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('撤銷失敗');
+      setTerminalSuccess(`已撤銷「${t.name}」授權`);
+      loadTerminals();
+    } catch (err) {
+      setTerminalError(err instanceof Error ? err.message : '撤銷失敗');
+    }
+  }
 
   // ── 新增家人 ──────────────────────────────────
   async function handleAddUser() {
@@ -518,6 +606,145 @@ export default function AdminFamilyPage() {
           </div>
         ))}
       </div>
+
+      {/* 家庭公用終端管理 */}
+      <section className={styles.terminalSection}>
+        <div className={styles.terminalHeader}>
+          <div>
+            <h2 className={styles.terminalTitle}>
+              <Monitor size={18} />
+              家庭公用終端授權（客廳平板／公用電腦）
+            </h2>
+            <p className={styles.terminalSubtitle}>
+              授權給家裡的公用設備使用：免帳號密碼即可查看與點選家人頭像登記「健康記錄、行事曆、預約車輛、通訊錄、農民曆」。管理與特別區維持鎖定，外人無授權連結完全無法進入。
+            </p>
+          </div>
+        </div>
+
+        {terminalError && <div className={styles.formError}>{terminalError}</div>}
+        {terminalSuccess && (
+          <div className={styles.successBanner}>
+            {terminalSuccess}
+            <button
+              className={styles.bannerClose}
+              onClick={() => setTerminalSuccess('')}
+              type="button"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        <div className={styles.terminalCreateRow}>
+          <input
+            type="text"
+            className={styles.formInput}
+            placeholder="輸入裝置名稱（例：客廳公用平板、書房電腦）"
+            value={terminalName}
+            onChange={(e) => setTerminalName(e.target.value)}
+            maxLength={40}
+            disabled={terminalLoading}
+          />
+          <button
+            type="button"
+            className={styles.submitBtn}
+            onClick={() => handleCreateTerminal('pairing')}
+            disabled={terminalLoading || !terminalName.trim()}
+          >
+            <Link2 size={14} /> 產生 15 分鐘綁定連結
+          </button>
+          <button
+            type="button"
+            className={styles.cancelBtn}
+            onClick={() => handleCreateTerminal('direct')}
+            disabled={terminalLoading || !terminalName.trim()}
+          >
+            <Monitor size={14} /> 直接綁定這台裝置
+          </button>
+        </div>
+
+        {generatedPairUrl && (
+          <div className={styles.pairLinkBox}>
+            <div className={styles.pairLinkLabel}>
+              請在要綁定的公用平板／電腦瀏覽器開啟以下連結（僅可使用一次、15 分鐘內有效）：
+            </div>
+            <div className={styles.pairLinkRow}>
+              <input
+                type="text"
+                readOnly
+                value={generatedPairUrl}
+                className={styles.formInput}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className={styles.submitBtn}
+                onClick={() => {
+                  navigator.clipboard?.writeText(generatedPairUrl);
+                  setCopiedPairUrl(true);
+                  setTimeout(() => setCopiedPairUrl(false), 2000);
+                }}
+              >
+                <Copy size={14} /> {copiedPairUrl ? '已複製' : '複製'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className={styles.terminalList}>
+          {terminals.length === 0 ? (
+            <p className={styles.terminalEmpty}>尚未設定任何家庭公用終端裝置</p>
+          ) : (
+            terminals.map((t) => {
+              const isRevoked = Boolean(t.revokedAt);
+              const isPending = !isRevoked && !t.pairedAt;
+              const statusText = isRevoked
+                ? '已撤銷'
+                : isPending
+                  ? '待配對（15分鐘連結）'
+                  : '使用中';
+              return (
+                <div
+                  key={t.id}
+                  className={`${styles.terminalItem} ${isRevoked ? styles.memberDisabled : ''}`}
+                >
+                  <div className={styles.terminalInfo}>
+                    <div className={styles.memberName}>
+                      <span>{t.name}</span>
+                      <span
+                        className={
+                          isRevoked
+                            ? styles.disabledBadge
+                            : isPending
+                              ? styles.tempBadge
+                              : styles.familyBadge
+                        }
+                      >
+                        {statusText}
+                      </span>
+                    </div>
+                    <div className={styles.memberMeta}>
+                      {t.pairedAt ? `綁定於 ${formatDateTime(t.pairedAt)}` : `建立於 ${formatDateTime(t.createdAt)}`}
+                      {t.lastUsedAt ? ` · 最近使用 ${formatDateTime(t.lastUsedAt)}` : ''}
+                      {!isRevoked && ` · 效期至 ${formatDateTime(t.expiresAt)}`}
+                    </div>
+                  </div>
+                  {!isRevoked && (
+                    <button
+                      type="button"
+                      className={`${styles.actionBtn} ${styles.actionDanger}`}
+                      onClick={() => handleRevokeTerminal(t)}
+                      title="撤銷授權"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
 
       {/* 編輯帳號對話框 */}
       {editMember && (
