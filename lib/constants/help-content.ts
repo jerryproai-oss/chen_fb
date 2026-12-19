@@ -482,8 +482,8 @@ export const healthHelp: HelpContent = {
     },
     {
       icon: '📤',
-      title: '匯出報告',
-      description: '支援 CSV 下載和 PDF 匯出，可提供給醫師參考或自行存檔。',
+      title: '匯出報告與健康資訊',
+      description: '支援 CSV 下載和 PDF 匯出供醫師參考；頁面下方亦提供經醫學實證查核的「健康資訊」專區（含左右手血壓差判讀、722 原則、脈壓差與各項指標參考）。',
     },
   ],
   generalTips: [

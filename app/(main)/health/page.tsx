@@ -5,12 +5,13 @@ import dynamic from 'next/dynamic';
 import {
   ArrowLeft, Plus, X, Pencil, Trash2, Download, Share2,
   Heart, Activity, Droplets, Thermometer, Weight, Wind,
-  FileText,
+  FileText, BookOpen, ChevronDown, ChevronUp, AlertTriangle,
 } from 'lucide-react';
 import Avatar from '@/components/ui/Avatar';
 import HelpGuide from '@/components/ui/HelpGuide';
 import { healthHelp } from '@/lib/constants/help-content';
 import { calcPulsePressure, getPulsePressureInfo } from '@/lib/health/pulse-pressure';
+import { HEALTH_GUIDES, type HealthGuideId } from '@/lib/health/health-guides';
 import Link from 'next/link';
 import styles from './page.module.css';
 
@@ -189,6 +190,8 @@ export default function HealthPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [showPdfExport, setShowPdfExport] = useState(false);
+  const [activeGuideId, setActiveGuideId] = useState<HealthGuideId>('bp-inter-arm');
+  const [showGuides, setShowGuides] = useState(true);
 
   // 查看對象（空字串 = 自己）
   const [viewingUserId, setViewingUserId] = useState('');
@@ -286,6 +289,12 @@ export default function HealthPage() {
     setEditingId(null);
     setError('');
     setShowModal(true);
+  };
+
+  const handleJumpToGuide = (guideId: HealthGuideId) => {
+    setActiveGuideId(guideId);
+    setShowGuides(true);
+    document.getElementById('health-info')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleOpenEdit = (rec: HealthRecord) => {
@@ -509,6 +518,13 @@ export default function HealthPage() {
           })}
         </div>
         <div className={styles.actionRow}>
+          <button
+            type="button"
+            className={styles.exportBtn}
+            onClick={() => handleJumpToGuide(activeTab === 'bp' ? 'bp-inter-arm' : 'other-vitals')}
+          >
+            <BookOpen size={14} /> 健康資訊
+          </button>
           <button type="button" className={styles.exportBtn} onClick={handleExportCSV}>
             <Download size={14} /> CSV
           </button>
@@ -543,6 +559,15 @@ export default function HealthPage() {
           <InfoIcon size={18} style={{ color: info.color }} />
           {info.label}趨勢
           <span className={styles.normalRange}>正常：{info.normalRange}</span>
+          {activeTab === 'bp' && (
+            <button
+              type="button"
+              className={styles.guideLinkChip}
+              onClick={() => handleJumpToGuide('bp-inter-arm')}
+            >
+              <BookOpen size={12} /> 左右手血壓差 &amp; 722 量測須知
+            </button>
+          )}
         </div>
         <p className={styles.chartDesc}>{info.desc}</p>
         <HealthCharts activeTab={activeTab} chartData={chartData} />
@@ -850,6 +875,108 @@ export default function HealthPage() {
         )}
       </div>
 
+      {/* Health Info / Education Section */}
+      <section id="health-info" className={styles.guideCard} aria-label="健康資訊與量測須知">
+        <div className={styles.guideHeader}>
+          <div className={styles.guideHeaderTitle}>
+            <BookOpen size={18} style={{ color: 'var(--color-primary)' }} />
+            <span>健康資訊</span>
+            <span className={styles.guideHeaderSub}>經醫學實證查核整理，供家人日常比對參考</span>
+          </div>
+          <button
+            type="button"
+            className={styles.guideToggleBtn}
+            onClick={() => setShowGuides((prev) => !prev)}
+            aria-expanded={showGuides}
+          >
+            {showGuides ? (
+              <>收合 <ChevronUp size={15} /></>
+            ) : (
+              <>展開 <ChevronDown size={15} /></>
+            )}
+          </button>
+        </div>
+
+        {showGuides && (() => {
+          const currentGuide = HEALTH_GUIDES.find((g) => g.id === activeGuideId) || HEALTH_GUIDES[0];
+          return (
+            <div className={styles.guideBody}>
+              <div className={styles.guideTabRow}>
+                {HEALTH_GUIDES.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`${styles.guideTabBtn} ${currentGuide.id === g.id ? styles.guideTabBtnActive : ''}`}
+                    onClick={() => setActiveGuideId(g.id)}
+                  >
+                    {g.tabLabel}
+                  </button>
+                ))}
+              </div>
+
+              <div className={styles.guideArticleHeader}>
+                <h3 className={styles.guideArticleTitle}>{currentGuide.title}</h3>
+                <p className={styles.guideArticleSubtitle}>{currentGuide.subtitle}</p>
+                <div className={styles.guideMeta}>
+                  <span>{currentGuide.updatedAt}</span>
+                  <span>參考來源：{currentGuide.sources}</span>
+                </div>
+              </div>
+
+              {currentGuide.factCheckNote && (
+                <div className={styles.guideFactCheck}>
+                  {currentGuide.factCheckNote}
+                </div>
+              )}
+
+              {currentGuide.thresholds && currentGuide.thresholds.length > 0 && (
+                <div className={styles.guideThresholdGrid}>
+                  {currentGuide.thresholds.map((t) => {
+                    const levelClass =
+                      t.level === 'normal'
+                        ? styles.guideLevelNormal
+                        : t.level === 'caution'
+                          ? styles.guideLevelCaution
+                          : t.level === 'warning'
+                            ? styles.guideLevelWarning
+                            : styles.guideLevelDanger;
+                    return (
+                      <div key={t.range} className={`${styles.guideThresholdItem} ${levelClass}`}>
+                        <div className={styles.guideThresholdRange}>{t.range}</div>
+                        <div className={styles.guideThresholdDesc}>{t.meaning}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className={styles.guideSections}>
+                {currentGuide.sections.map((sec) => (
+                  <div key={sec.heading} className={styles.guideSection}>
+                    <h4 className={styles.guideSectionTitle}>{sec.heading}</h4>
+                    <ul className={styles.guideList}>
+                      {sec.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              {currentGuide.emergencyAlert && (
+                <div className={styles.guideEmergency} role="alert">
+                  <div className={styles.guideEmergencyTitle}>
+                    <AlertTriangle size={16} />
+                    {currentGuide.emergencyAlert.title}
+                  </div>
+                  <p className={styles.guideEmergencyBody}>{currentGuide.emergencyAlert.body}</p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </section>
+
       {/* Share Section — 只在查看自己的記錄時顯示 */}
       {!isViewingOther && (
       <div className={styles.shareCard}>
@@ -954,7 +1081,7 @@ export default function HealthPage() {
                   <Heart size={16} style={{ color: '#e53935' }} /> 血壓
                 </div>
                 <div className={styles.formSectionDesc}>
-                  收縮壓（高壓）與舒張壓（低壓），正常值約 120/80 mmHg；系統會自動計算脈壓差（正常 30–50 mmHg）
+                  收縮壓（高壓）與舒張壓（低壓），正常值約 120/80 mmHg；系統會自動計算脈壓差（正常 30–50 mmHg）。若量測左右手，可於備註註明「左手／右手」並固定以較高側追蹤。
                 </div>
                 <div className={styles.formRow}>
                   <div className={styles.formGroup}>
