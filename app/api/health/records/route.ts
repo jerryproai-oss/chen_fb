@@ -248,6 +248,13 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     }
   }
 
+  if (hasSystolic && hasDiastolic && Number(systolic) <= Number(diastolic)) {
+    return NextResponse.json(
+      { error: '收縮壓必須大於舒張壓，請確認數值沒有填反' },
+      { status: 400 },
+    );
+  }
+
   // ── 驗證 mealTiming ─────────────────────────────
   if (mealTiming !== undefined && mealTiming !== null) {
     if (

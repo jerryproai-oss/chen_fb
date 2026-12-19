@@ -371,6 +371,11 @@
   color: #e53935;
 }
 
+.badgePp {
+  background: rgba(92, 107, 192, 0.12);
+  color: #3949ab;
+}
+
 .badgeHr {
   background: rgba(255, 152, 0, 0.1);
   color: #e65100;
@@ -526,6 +531,33 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-sm);
   margin-bottom: var(--space-xs);
+}
+
+.ppPreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.ppPreviewNormal {
+  background: rgba(92, 107, 192, 0.1);
+  color: #3949ab;
+}
+
+.ppPreviewBorderline {
+  background: rgba(255, 152, 0, 0.12);
+  color: #e65100;
+}
+
+.ppPreviewWarning {
+  background: rgba(229, 57, 53, 0.1);
+  color: #c62828;
+  font-weight: 500;
 }
 
 .formGroup {

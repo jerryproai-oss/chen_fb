@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { X, FileText, Download } from 'lucide-react';
+import { calcPulsePressure } from '@/lib/health/pulse-pressure';
 import styles from './page.module.css';
 
 // ── 指標定義 ──────────────────────────────────────────────────
@@ -57,13 +58,33 @@ interface StatField {
 }
 
 interface HealthStats {
-  bp: { avg_sys: number; avg_dia: number; max_sys: number; max_dia: number; min_sys: number; min_dia: number; count: number };
+  bp: {
+    avg_sys: number;
+    avg_dia: number;
+    max_sys: number;
+    max_dia: number;
+    min_sys: number;
+    min_dia: number;
+    avg_pp: number | null;
+    max_pp: number | null;
+    min_pp: number | null;
+    count: number;
+  };
   heartRate: StatField;
   bloodSugar: StatField;
   weight: StatField;
   temperature: StatField;
   oxygenSat: StatField;
-  anomalies: { highBp: number; lowHr: number; highHr: number; highSugar: number; fever: number; lowOxygen: number };
+  anomalies: {
+    highBp: number;
+    highPulsePressure: number;
+    lowPulsePressure: number;
+    lowHr: number;
+    highHr: number;
+    highSugar: number;
+    fever: number;
+    lowOxygen: number;
+  };
 }
 
 interface PdfExportProps {
@@ -298,13 +319,13 @@ export default function PdfExport({ onClose }: PdfExportProps) {
       const records: HealthRecord[] = recData.records || [];
       const st = statsData.stats || {};
       const stats: HealthStats = {
-        bp: st.bp || { avg_sys: 0, avg_dia: 0, max_sys: 0, max_dia: 0, min_sys: 0, min_dia: 0, count: 0 },
+        bp: st.bp || { avg_sys: 0, avg_dia: 0, max_sys: 0, max_dia: 0, min_sys: 0, min_dia: 0, avg_pp: null, max_pp: null, min_pp: null, count: 0 },
         heartRate: st.heartRate || { avg: 0, max: 0, min: 0, count: 0 },
         bloodSugar: st.bloodSugar || { avg: 0, max: 0, min: 0, count: 0 },
         weight: st.weight || { avg: 0, max: 0, min: 0, count: 0 },
         temperature: st.temperature || { avg: 0, max: 0, min: 0, count: 0 },
         oxygenSat: st.oxygenSat || { avg: 0, max: 0, min: 0, count: 0 },
-        anomalies: statsData.anomalies || { highBp: 0, lowHr: 0, highHr: 0, highSugar: 0, fever: 0, lowOxygen: 0 },
+        anomalies: statsData.anomalies || { highBp: 0, highPulsePressure: 0, lowPulsePressure: 0, lowHr: 0, highHr: 0, highSugar: 0, fever: 0, lowOxygen: 0 },
       };
 
       if (records.length === 0) {
@@ -364,6 +385,8 @@ export default function PdfExport({ onClose }: PdfExportProps) {
       const anom = stats.anomalies;
       const anomalyLines: string[] = [];
       if (anom.highBp > 0 && selectedMetrics.has('bp')) anomalyLines.push(`High BP: ${anom.highBp}x`);
+      if (anom.highPulsePressure > 0 && selectedMetrics.has('bp')) anomalyLines.push(`Wide PP (>60): ${anom.highPulsePressure}x`);
+      if (anom.lowPulsePressure > 0 && selectedMetrics.has('bp')) anomalyLines.push(`Narrow PP (<30): ${anom.lowPulsePressure}x`);
       if (anom.highHr > 0 && selectedMetrics.has('hr')) anomalyLines.push(`High HR: ${anom.highHr}x`);
       if (anom.lowHr > 0 && selectedMetrics.has('hr')) anomalyLines.push(`Low HR: ${anom.lowHr}x`);
       if (anom.highSugar > 0 && selectedMetrics.has('sugar')) anomalyLines.push(`High Sugar: ${anom.highSugar}x`);
@@ -410,6 +433,14 @@ export default function PdfExport({ onClose }: PdfExportProps) {
         pdf.text(`${stats.bp.min_sys || '-'}/${stats.bp.min_dia || '-'}`, colX[3], yPos);
         pdf.text(String(stats.bp.count), colX[4], yPos);
         yPos += 7;
+        if (stats.bp.avg_pp != null) {
+          pdf.text('Pulse Pressure (mmHg)', colX[0], yPos);
+          pdf.text(String(Math.round(stats.bp.avg_pp)), colX[1], yPos);
+          pdf.text(stats.bp.max_pp != null ? String(stats.bp.max_pp) : '-', colX[2], yPos);
+          pdf.text(stats.bp.min_pp != null ? String(stats.bp.min_pp) : '-', colX[3], yPos);
+          pdf.text(String(stats.bp.count), colX[4], yPos);
+          yPos += 7;
+        }
       }
 
       const fieldMap: { key: string; label: string; field: keyof HealthStats }[] = [
@@ -445,14 +476,16 @@ export default function PdfExport({ onClose }: PdfExportProps) {
           imgData = drawLineChart(dates, [
             { label: 'Systolic', color: '#e53935', data: sorted.map(r => r.systolic) },
             { label: 'Diastolic', color: '#ff9800', data: sorted.map(r => r.diastolic) },
+            { label: 'Pulse Pressure', color: '#5c6bc0', data: sorted.map(r => calcPulsePressure(r.systolic, r.diastolic)) },
           ], {
-            title: 'Blood Pressure',
+            title: 'Blood Pressure & Pulse Pressure',
             unit: 'mmHg',
             refLines: [
               { value: 140, color: '#e53935', label: 'High' },
               { value: 90, color: '#ff9800', label: 'High Dia' },
+              { value: 60, color: '#5c6bc0', label: 'High PP' },
             ],
-            yMin: 50,
+            yMin: 20,
             yMax: 200,
           });
         } else if (metric.key === 'hr') {
@@ -522,8 +555,8 @@ export default function PdfExport({ onClose }: PdfExportProps) {
       pdf.text('Measurement Details', margin, yPos + 6);
       yPos += 14;
 
-      const dCols = [margin, margin + 25, margin + 45, margin + 58, margin + 78, margin + 98, margin + 112, margin + 126];
-      const dHeaders = ['Date', 'BP', 'HR', 'Sugar', 'Weight', 'Temp', 'SpO2', 'Note'];
+      const dCols = [margin, margin + 24, margin + 48, margin + 60, margin + 80, margin + 100, margin + 114, margin + 128];
+      const dHeaders = ['Date', 'BP (PP)', 'HR', 'Sugar', 'Weight', 'Temp', 'SpO2', 'Note'];
 
       const printDetailHeader = () => {
         pdf.setFontSize(7);
@@ -547,9 +580,10 @@ export default function PdfExport({ onClose }: PdfExportProps) {
         }
 
         const dt = new Date(rec.recordedAt);
+        const pp = calcPulsePressure(rec.systolic, rec.diastolic);
         const vals = [
           `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
-          rec.systolic != null ? `${rec.systolic}/${rec.diastolic}` : '',
+          rec.systolic != null ? `${rec.systolic}/${rec.diastolic}${pp != null ? ` (${pp})` : ''}` : '',
           rec.heartRate != null ? String(rec.heartRate) : '',
           rec.bloodSugar != null ? `${rec.bloodSugar}${rec.mealTiming ? `(${MEAL_LABELS[rec.mealTiming] || ''})` : ''}` : '',
           rec.weight != null ? `${rec.weight}${rec.bodyFat ? `/${rec.bodyFat}%` : ''}` : '',

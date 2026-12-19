@@ -12,6 +12,7 @@ interface ChartDataPoint {
   fullDate: string;
   systolic: number | null;
   diastolic: number | null;
+  pulsePressure: number | null;
   heartRate: number | null;
   bloodSugar: number | null;
   mealTiming: string | null;
@@ -64,13 +65,15 @@ export default function HealthCharts({ activeTab, chartData }: HealthChartsProps
           <LineChart data={chartData.filter(d => d.systolic != null)}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-light)" />
             <XAxis dataKey="date" fontSize={11} />
-            <YAxis domain={[50, 200]} fontSize={11} />
+            <YAxis domain={[20, 200]} fontSize={11} />
             <Tooltip content={<CustomTooltip />} />
             <ReferenceArea y1={90} y2={120} fill="#4caf50" fillOpacity={0.08} />
             <ReferenceLine y={140} stroke="#e53935" strokeDasharray="5 5" label={{ value: '高血壓', fontSize: 10, fill: '#e53935' }} />
             <ReferenceLine y={90} stroke="#ff9800" strokeDasharray="5 5" label={{ value: '高舒張壓', fontSize: 10, fill: '#ff9800' }} />
+            <ReferenceLine y={60} stroke="#5c6bc0" strokeDasharray="4 4" label={{ value: '脈壓上限60', fontSize: 10, fill: '#5c6bc0' }} />
             <Line type="monotone" dataKey="systolic" stroke="#e53935" strokeWidth={2} dot={{ r: 3 }} name="收縮壓" />
             <Line type="monotone" dataKey="diastolic" stroke="#ff9800" strokeWidth={2} dot={{ r: 3 }} name="舒張壓" />
+            <Line type="monotone" dataKey="pulsePressure" stroke="#5c6bc0" strokeWidth={2} strokeDasharray="4 2" dot={{ r: 3 }} name="脈壓差" />
             <Legend />
           </LineChart>
         </ResponsiveContainer>

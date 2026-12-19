@@ -10,6 +10,7 @@ import {
 import Avatar from '@/components/ui/Avatar';
 import HelpGuide from '@/components/ui/HelpGuide';
 import { healthHelp } from '@/lib/constants/help-content';
+import { calcPulsePressure, getPulsePressureInfo } from '@/lib/health/pulse-pressure';
 import Link from 'next/link';
 import styles from './page.module.css';
 
@@ -29,11 +30,11 @@ const PdfExport = dynamic(
 
 const METRIC_INFO = {
   bp: {
-    label: '血壓',
+    label: '血壓 / 脈壓差',
     icon: Heart,
     color: '#e53935',
-    desc: '收縮壓（高壓）與舒張壓（低壓）。正常值約 120/80 mmHg。高血壓標準：收縮壓 ≥ 140 或舒張壓 ≥ 90 mmHg。',
-    normalRange: '120/80 mmHg',
+    desc: '收縮壓（高壓）與舒張壓（低壓），正常值約 120/80 mmHg（高血壓標準 ≥ 140/90）。脈壓差 = 收縮壓 − 舒張壓，正常約 30–50 mmHg（理想約 40），大於 60 mmHg 注意血管彈性下降、小於 30 mmHg 注意心輸出偏低。',
+    normalRange: '120/80 mmHg｜脈壓差 30-50 mmHg',
   },
   hr: {
     label: '心率',
@@ -106,13 +107,33 @@ interface HealthRecord {
 }
 
 interface HealthStats {
-  bp: { avg_sys: number; avg_dia: number; max_sys: number; max_dia: number; min_sys: number; min_dia: number; count: number };
+  bp: {
+    avg_sys: number;
+    avg_dia: number;
+    max_sys: number;
+    max_dia: number;
+    min_sys: number;
+    min_dia: number;
+    avg_pp: number | null;
+    max_pp: number | null;
+    min_pp: number | null;
+    count: number;
+  };
   heartRate: { avg: number; max: number; min: number; count: number };
   bloodSugar: { avg: number; max: number; min: number; count: number };
   weight: { avg: number; max: number; min: number; count: number };
   temperature: { avg: number; max: number; min: number; count: number };
   oxygenSat: { avg: number; max: number; min: number; count: number };
-  anomalies: { highBp: number; lowHr: number; highHr: number; highSugar: number; fever: number; lowOxygen: number };
+  anomalies: {
+    highBp: number;
+    highPulsePressure: number;
+    lowPulsePressure: number;
+    lowHr: number;
+    highHr: number;
+    highSugar: number;
+    fever: number;
+    lowOxygen: number;
+  };
 }
 
 interface ShareUser {
@@ -201,13 +222,13 @@ export default function HealthPage() {
         // API 回傳 { stats: {...}, anomalies: {...} }，合併成 UI 需要的 HealthStats 結構
         const s = data.stats || {};
         setStats({
-          bp: s.bp || { avg_sys: 0, avg_dia: 0, max_sys: 0, max_dia: 0, min_sys: 0, min_dia: 0, count: 0 },
+          bp: s.bp || { avg_sys: 0, avg_dia: 0, max_sys: 0, max_dia: 0, min_sys: 0, min_dia: 0, avg_pp: null, max_pp: null, min_pp: null, count: 0 },
           heartRate: s.heartRate || { avg: 0, max: 0, min: 0, count: 0 },
           bloodSugar: s.bloodSugar || { avg: 0, max: 0, min: 0, count: 0 },
           weight: s.weight || { avg: 0, max: 0, min: 0, count: 0 },
           temperature: s.temperature || { avg: 0, max: 0, min: 0, count: 0 },
           oxygenSat: s.oxygenSat || { avg: 0, max: 0, min: 0, count: 0 },
-          anomalies: data.anomalies || { highBp: 0, lowHr: 0, highHr: 0, highSugar: 0, fever: 0, lowOxygen: 0 },
+          anomalies: data.anomalies || { highBp: 0, highPulsePressure: 0, lowPulsePressure: 0, lowHr: 0, highHr: 0, highSugar: 0, fever: 0, lowOxygen: 0 },
         });
       }
     } catch { /* ignore */ }
@@ -396,6 +417,7 @@ export default function HealthPage() {
         fullDate: count > 1 ? `${date}（${count} 筆平均）` : new Date(recs[0].recordedAt).toLocaleString('zh-TW'),
         systolic: avg(recs.map(r => r.systolic)),
         diastolic: avg(recs.map(r => r.diastolic)),
+        pulsePressure: avg(recs.map(r => calcPulsePressure(r.systolic, r.diastolic))),
         heartRate: avg(recs.map(r => r.heartRate)),
         bloodSugar: avg(recs.map(r => r.bloodSugar)),
         mealTiming: recs[0].mealTiming,
@@ -547,6 +569,17 @@ export default function HealthPage() {
               <div className={styles.statValue}>{stats.bp.min_sys}/{stats.bp.min_dia}</div>
               <div className={styles.statUnit}>mmHg</div>
             </div>
+            {stats.bp.avg_pp != null && (
+              <div className={styles.statCard}>
+                <div className={styles.statLabel}>平均脈壓差</div>
+                <div className={`${styles.statValue} ${getPulsePressureInfo(stats.bp.avg_pp).isAbnormal ? styles.statWarning : ''}`}>
+                  {Math.round(stats.bp.avg_pp)}
+                </div>
+                <div className={styles.statUnit}>
+                  mmHg{stats.bp.min_pp != null && stats.bp.max_pp != null ? `（${stats.bp.min_pp}–${stats.bp.max_pp}）` : ''}
+                </div>
+              </div>
+            )}
             <div className={styles.statCard}>
               <div className={styles.statLabel}>量測次數</div>
               <div className={styles.statValue}>{stats.bp.count}</div>
@@ -657,6 +690,8 @@ export default function HealthPage() {
           const a = stats.anomalies;
           const warnings = [];
           if (a.highBp > 0) warnings.push(`⚠️ ${a.highBp} 次高血壓`);
+          if (a.highPulsePressure > 0) warnings.push(`⚠️ ${a.highPulsePressure} 次脈壓差過大 (>60)`);
+          if (a.lowPulsePressure > 0) warnings.push(`⚠️ ${a.lowPulsePressure} 次脈壓差過小 (<30)`);
           if (a.highHr > 0) warnings.push(`⚠️ ${a.highHr} 次心率偏高`);
           if (a.lowHr > 0) warnings.push(`⚠️ ${a.lowHr} 次心率偏低`);
           if (a.highSugar > 0) warnings.push(`⚠️ ${a.highSugar} 次血糖偏高`);
@@ -722,9 +757,11 @@ export default function HealthPage() {
                   };
                   const avgSys = avgField(dayRecs.map(r => r.systolic));
                   const avgDia = avgField(dayRecs.map(r => r.diastolic));
+                  const avgPp = avgField(dayRecs.map(r => calcPulsePressure(r.systolic, r.diastolic)));
                   const avgHr = avgField(dayRecs.map(r => r.heartRate));
                   const parts: string[] = [];
                   if (avgSys != null && avgDia != null) parts.push(`血壓均值 ${avgSys}/${avgDia}`);
+                  if (avgPp != null) parts.push(`脈壓均值 ${avgPp}`);
                   if (avgHr != null) parts.push(`心率均值 ${avgHr}`);
                   if (parts.length > 0) {
                     daySummary = (
@@ -748,9 +785,24 @@ export default function HealthPage() {
               <span className={styles.recordDate}>{formatDate(rec.recordedAt)}</span>
               <div className={styles.recordValues}>
                 {rec.systolic != null && (
-                  <span className={`${styles.recordBadge} ${styles.badgeBp} ${rec.systolic >= 140 || (rec.diastolic ?? 0) >= 90 ? styles.badgeWarning : ''}`}>
-                    🫀 {rec.systolic}/{rec.diastolic}
-                  </span>
+                  <>
+                    <span className={`${styles.recordBadge} ${styles.badgeBp} ${rec.systolic >= 140 || (rec.diastolic ?? 0) >= 90 ? styles.badgeWarning : ''}`}>
+                      🫀 {rec.systolic}/{rec.diastolic}
+                    </span>
+                    {(() => {
+                      const pp = calcPulsePressure(rec.systolic, rec.diastolic);
+                      if (pp == null) return null;
+                      const ppInfo = getPulsePressureInfo(pp);
+                      return (
+                        <span
+                          className={`${styles.recordBadge} ${styles.badgePp} ${ppInfo.isAbnormal ? styles.badgeWarning : ''}`}
+                          title={`脈壓差（收縮壓 − 舒張壓）：${ppInfo.label}`}
+                        >
+                          脈壓 {pp}{ppInfo.isAbnormal ? ` (${ppInfo.shortLabel})` : ''}
+                        </span>
+                      );
+                    })()}
+                  </>
                 )}
                 {rec.heartRate != null && (
                   <span className={`${styles.recordBadge} ${styles.badgeHr} ${rec.heartRate > 100 || rec.heartRate < 50 ? styles.badgeWarning : ''}`}>
@@ -902,7 +954,7 @@ export default function HealthPage() {
                   <Heart size={16} style={{ color: '#e53935' }} /> 血壓
                 </div>
                 <div className={styles.formSectionDesc}>
-                  收縮壓（高壓）與舒張壓（低壓），正常值約 120/80 mmHg
+                  收縮壓（高壓）與舒張壓（低壓），正常值約 120/80 mmHg；系統會自動計算脈壓差（正常 30–50 mmHg）
                 </div>
                 <div className={styles.formRow}>
                   <div className={styles.formGroup}>
@@ -916,6 +968,32 @@ export default function HealthPage() {
                       value={form.diastolic} onChange={(e) => setForm({ ...form, diastolic: e.target.value })} />
                   </div>
                 </div>
+                {form.systolic && form.diastolic && (() => {
+                  const sys = Number(form.systolic);
+                  const dia = Number(form.diastolic);
+                  const pp = calcPulsePressure(sys, dia);
+                  if (pp == null) return null;
+                  if (pp <= 0) {
+                    return (
+                      <div className={`${styles.ppPreview} ${styles.ppPreviewWarning}`}>
+                        <span>脈壓差：{pp} mmHg</span>
+                        <span>⚠️ 收縮壓須大於舒張壓</span>
+                      </div>
+                    );
+                  }
+                  const ppInfo = getPulsePressureInfo(pp);
+                  const toneClass = ppInfo.isAbnormal
+                    ? styles.ppPreviewWarning
+                    : ppInfo.status === 'borderline'
+                      ? styles.ppPreviewBorderline
+                      : styles.ppPreviewNormal;
+                  return (
+                    <div className={`${styles.ppPreview} ${toneClass}`}>
+                      <span>自動計算脈壓差：<strong>{pp} mmHg</strong></span>
+                      <span>{ppInfo.label}</span>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* 心率 */}

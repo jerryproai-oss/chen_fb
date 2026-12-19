@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
+import {
+  calcPulsePressure,
+  PULSE_PRESSURE_THRESHOLDS,
+} from '@/lib/health/pulse-pressure';
 
 /** UUID v4 格式驗證 */
 const UUID_PATTERN =
@@ -100,6 +104,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   // 收集各指標的有效數值
   const systolicValues: number[] = [];
   const diastolicValues: number[] = [];
+  const pulsePressureValues: number[] = [];
   const heartRateValues: number[] = [];
   const bloodSugarValues: number[] = [];
   const temperatureValues: number[] = [];
@@ -108,15 +113,23 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   const oxygenSatValues: number[] = [];
 
   // 異常值計數
-  let highBpCount = 0;       // 血壓 > 140/90
-  let highHeartRateCount = 0; // 心率 > 100
-  let lowHeartRateCount = 0;  // 心率 < 50
-  let highFastingBsCount = 0; // 空腹血糖 > 126
-  let highTempCount = 0;      // 體溫 > 37.5
+  let highBpCount = 0;            // 血壓 > 140/90
+  let highPulsePressureCount = 0; // 脈壓差 > 60
+  let lowPulsePressureCount = 0;  // 脈壓差 < 30
+  let highHeartRateCount = 0;     // 心率 > 100
+  let lowHeartRateCount = 0;      // 心率 < 50
+  let highFastingBsCount = 0;     // 空腹血糖 > 126
+  let highTempCount = 0;          // 體溫 > 37.5
 
   for (const r of records) {
     if (r.systolic != null) systolicValues.push(r.systolic);
     if (r.diastolic != null) diastolicValues.push(r.diastolic);
+    const pp = calcPulsePressure(r.systolic, r.diastolic);
+    if (pp != null) {
+      pulsePressureValues.push(pp);
+      if (pp > PULSE_PRESSURE_THRESHOLDS.highAlert) highPulsePressureCount++;
+      if (pp < PULSE_PRESSURE_THRESHOLDS.minNormal) lowPulsePressureCount++;
+    }
     if (r.heartRate != null) heartRateValues.push(r.heartRate);
     if (r.bloodSugar != null) bloodSugarValues.push(r.bloodSugar);
     if (r.temperature != null) temperatureValues.push(r.temperature);
@@ -153,12 +166,13 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
 
   const systolicStats = computeStats(systolicValues);
   const diastolicStats = computeStats(diastolicValues);
+  const ppStats = computeStats(pulsePressureValues);
 
   return NextResponse.json({
     days,
     totalRecords: records.length,
     stats: {
-      // 血壓合併為 UI 所需的結構
+      // 血壓合併為 UI 所需的結構（含脈壓差）
       bp: {
         avg_sys: systolicStats.avg,
         avg_dia: diastolicStats.avg,
@@ -166,6 +180,9 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
         max_dia: diastolicStats.max,
         min_sys: systolicStats.min,
         min_dia: diastolicStats.min,
+        avg_pp: ppStats.avg,
+        max_pp: ppStats.max,
+        min_pp: ppStats.min,
         count: systolicStats.count,
       },
       heartRate: computeStats(heartRateValues),
@@ -177,6 +194,8 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     },
     anomalies: {
       highBp: highBpCount,
+      highPulsePressure: highPulsePressureCount,
+      lowPulsePressure: lowPulsePressureCount,
       highHr: highHeartRateCount,
       lowHr: lowHeartRateCount,
       highSugar: highFastingBsCount,

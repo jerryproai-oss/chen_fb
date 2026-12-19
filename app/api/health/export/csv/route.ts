@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth } from '@/lib/auth/middleware';
+import { calcPulsePressure } from '@/lib/health/pulse-pressure';
 
 /** UUID v4 格式驗證 */
 const UUID_PATTERN =
@@ -101,6 +102,7 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     '記錄時間',
     '收縮壓 (mmHg)',
     '舒張壓 (mmHg)',
+    '脈壓差 (mmHg)',
     '心率 (bpm)',
     '血糖 (mg/dL)',
     '用餐時間',
@@ -112,10 +114,12 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
   ].join(',');
 
   const rows = records.map((r) => {
+    const pp = calcPulsePressure(r.systolic, r.diastolic);
     const cols = [
       r.recordedAt.toISOString(),
       r.systolic?.toString() ?? '',
       r.diastolic?.toString() ?? '',
+      pp?.toString() ?? '',
       r.heartRate?.toString() ?? '',
       r.bloodSugar?.toString() ?? '',
       r.mealTiming ? (MEAL_TIMING_LABELS[r.mealTiming] ?? r.mealTiming) : '',
