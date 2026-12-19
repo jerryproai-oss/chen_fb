@@ -48,7 +48,7 @@
 }
 
 .boardEmoji {
-  font-size: 24px;
+  font-size: 1.5rem;
   flex-shrink: 0;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .columnCount {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   background: rgba(0, 0, 0, 0.06);
   padding: 2px 8px;
@@ -236,7 +236,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
@@ -272,7 +272,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-tertiary);
 }
 
@@ -292,7 +292,7 @@
   border-radius: 50%;
   background: var(--color-primary);
   color: #fff;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -311,7 +311,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-tertiary);
 }
 
@@ -591,7 +591,7 @@
 }
 
 .propLabel {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--text-tertiary);
   display: flex;
@@ -663,7 +663,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 /* ── Checklist ─── */
@@ -690,7 +690,7 @@
 }
 
 .checklistProgressText {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-tertiary);
   font-weight: 600;
   white-space: nowrap;
@@ -991,7 +991,7 @@
 }
 
 .emojiBtn {
-  font-size: 24px;
+  font-size: 1.5rem;
   padding: 6px;
   background: none;
   border: 2px solid transparent;

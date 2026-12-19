@@ -370,7 +370,7 @@ export default function CarHistoryPage() {
           <button
             type="button"
             className={styles.btnPrimary}
-            style={{ padding: '4px 10px', fontSize: '11px' }}
+            style={{ padding: '4px 10px', fontSize: '0.6875rem' }}
             onClick={(e) => { e.stopPropagation(); handleConfirmPayment(share.id); }}
             disabled={isLoading}
             title="確認付款"
@@ -630,12 +630,12 @@ export default function CarHistoryPage() {
                               <td>
                                 {renderStatusBadge(share.paymentStatus)}
                                 {share.paidAt && (
-                                  <div style={{ fontSize: 10, color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                                  <div style={{ fontSize: '0.625rem', color: 'var(--color-text-secondary)', marginTop: 2 }}>
                                     繳付：{formatDate(share.paidAt)}
                                   </div>
                                 )}
                                 {share.confirmedAt && (
-                                  <div style={{ fontSize: 10, color: 'var(--color-text-secondary)', marginTop: 2 }}>
+                                  <div style={{ fontSize: '0.625rem', color: 'var(--color-text-secondary)', marginTop: 2 }}>
                                     確認：{formatDate(share.confirmedAt)}
                                   </div>
                                 )}

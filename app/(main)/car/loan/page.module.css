@@ -1,4 +1,4 @@
-﻿/* ── 車貸管理頁面 ─────────────────────────────────────────── */
+/* ── 車貸管理頁面 ─────────────────────────────────────────── */
 /* 色系：#B8860B (DarkGoldenrod) */
 
 .container {
@@ -37,7 +37,7 @@
   border-radius: var(--radius-lg);
   background: #B8860B;
   color: #fff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
@@ -58,7 +58,7 @@
   background: rgba(211, 47, 47, 0.08);
   border: 1px solid rgba(211, 47, 47, 0.2);
   color: #d32f2f;
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-bottom: var(--space-md);
 }
 
@@ -108,7 +108,7 @@
 }
 
 .loanIcon {
-  font-size: 28px;
+  font-size: 1.75rem;
   line-height: 1;
 }
 
@@ -124,7 +124,7 @@
 }
 
 .loanVehicle {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
 }
 
@@ -133,7 +133,7 @@
   border-radius: var(--radius-full);
   background: rgba(158, 158, 158, 0.12);
   color: #757575;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -156,13 +156,13 @@
 }
 
 .loanStatLabel {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
   margin-bottom: 4px;
 }
 
 .loanStatValue {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #B8860B;
 }
@@ -181,12 +181,12 @@
 }
 
 .progressLabel {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
 .progressPercent {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #B8860B;
 }
@@ -209,7 +209,7 @@
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
@@ -224,7 +224,7 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: #B8860B;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -249,14 +249,14 @@
 .scheduleTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .scheduleTable th {
   padding: 8px 10px;
   text-align: left;
   font-weight: 600;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   border-bottom: 2px solid rgba(184, 134, 11, 0.15);
   white-space: nowrap;
@@ -294,7 +294,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 /* ── 標記已繳按鈕 ──────────────────────────────────────────── */
@@ -308,7 +308,7 @@
   border-radius: var(--radius-md);
   background: transparent;
   color: #2e7d32;
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -392,7 +392,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text-secondary);
 }
@@ -403,7 +403,7 @@
   padding: 8px 12px;
   border: 1px solid var(--color-border, #ddd);
   border-radius: var(--radius-md);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--color-text);
   background: var(--color-bg, #f7f5f0);
   transition: border-color 0.15s;
@@ -426,7 +426,7 @@
   background: rgba(184, 134, 11, 0.06);
   border: 1px solid rgba(184, 134, 11, 0.15);
   border-radius: var(--radius-md);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: #B8860B;
   margin-bottom: var(--space-sm);
 }
@@ -444,7 +444,7 @@
   border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -459,7 +459,7 @@
   border-radius: var(--radius-lg);
   background: #B8860B;
   color: #fff;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
@@ -491,7 +491,7 @@
   }
 
   .scheduleTable {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .scheduleTable th,

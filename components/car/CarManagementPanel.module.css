@@ -1,4 +1,4 @@
-﻿/* ── Car Management Panel — 行事曆頁面用車管理面板 ──────────── */
+/* ── Car Management Panel — 行事曆頁面用車管理面板 ──────────── */
 
 .panel {
   margin-top: var(--space-md);
@@ -54,12 +54,12 @@
 }
 
 .quickActionEmoji {
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1;
 }
 
 .quickActionLabel {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--color-text-secondary);
   white-space: nowrap;
@@ -100,7 +100,7 @@
 }
 
 .vehiclePlate {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
@@ -130,7 +130,7 @@
 }
 
 .bookingCount {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
@@ -165,12 +165,12 @@
 }
 
 .bookingDate {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
 }
 
 .bookingPurpose {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -186,7 +186,7 @@
 }
 
 .statusBadge {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--radius-full);
@@ -199,7 +199,7 @@
 }
 
 .actionBtnPrimary {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 3px 10px;
   border: none;
@@ -215,7 +215,7 @@
 }
 
 .actionBtnDanger {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 3px 10px;
   border: 1.5px solid var(--color-error);
@@ -234,7 +234,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   padding: 3px 8px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
@@ -257,7 +257,7 @@
 }
 
 .emptyIcon {
-  font-size: 28px;
+  font-size: 1.75rem;
   margin-bottom: var(--space-xs);
 }
 
@@ -353,7 +353,7 @@
 
 .formLabel {
   display: block;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--color-text-secondary);
   margin-bottom: 4px;
@@ -434,7 +434,7 @@
 }
 
 .mileageHint {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-sm);
 }

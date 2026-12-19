@@ -432,7 +432,7 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: var(--radius-full);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   background: rgba(245, 158, 11, 0.18);
   color: #b45309;
@@ -504,7 +504,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   background: rgba(90, 122, 90, 0.1);
   color: var(--color-primary);
@@ -539,7 +539,7 @@
 }
 
 .emptyIcon {
-  font-size: 48px;
+  font-size: 3rem;
   margin-bottom: var(--space-sm);
   opacity: 0.5;
 }
@@ -729,7 +729,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   transition: all var(--transition-fast);
 }
@@ -780,7 +780,7 @@
   cursor: pointer;
   color: var(--color-primary);
   opacity: 0.6;
-  font-size: 14px;
+  font-size: 0.875rem;
   padding: 0;
   line-height: 1;
   display: flex;

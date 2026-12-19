@@ -31,7 +31,7 @@ const DashboardCharts = dynamic(
     loading: () => (
       <div className={styles.chartWrap} style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--color-text-secondary)', fontSize: '13px',
+        color: 'var(--color-text-secondary)', fontSize: '0.8125rem',
       }}>
         載入圖表中...
       </div>
@@ -406,7 +406,7 @@ export default function CarDashboardPage() {
         <div className={styles.emptyState}>
           <div className={styles.emptyIcon}><BarChart3 size={48} /></div>
           <div className={styles.emptyText}>尚無統計資料</div>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+          <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
             新增用車記錄與費用結算後，統計數據將顯示在此
           </p>
         </div>

@@ -1,4 +1,4 @@
-﻿/* ── Vault List Page ─────────────────────────────────────── */
+/* ── Vault List Page ─────────────────────────────────────── */
 
 .container {
   max-width: 640px;
@@ -494,7 +494,7 @@
   transform: translateX(-50%);
   background-color: var(--color-text);
   color: var(--color-card);
-  font-size: 13px;
+  font-size: 0.8125rem;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   white-space: nowrap;
@@ -1035,7 +1035,7 @@
 }
 
 .batchBarText {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #333;
 }
@@ -1051,7 +1051,7 @@
   border: 1px solid #ccc;
   border-radius: 8px;
   background: #fff;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: #666;
   cursor: pointer;
 }
@@ -1066,7 +1066,7 @@
   border-radius: 8px;
   background: #dc3545;
   color: #fff;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
   display: flex;

@@ -298,7 +298,7 @@
 
 .extraItemIcon {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
@@ -359,7 +359,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   color: #fff;
   background: var(--color-primary);
@@ -589,7 +589,7 @@
 }
 
 .pinBadge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1;
 }
 
@@ -790,7 +790,7 @@
   cursor: pointer;
   border-radius: 6px;
   transition: all 0.2s;
-  font-size: 13px;
+  font-size: 0.8125rem;
   padding: 0;
 }
 
@@ -805,7 +805,7 @@
 }
 
 .visibilityBadge {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-tertiary);
   margin-left: 2px;
 }
@@ -818,7 +818,7 @@
 }
 
 .emptyIcon {
-  font-size: 48px;
+  font-size: 3rem;
   margin-bottom: 12px;
 }
 
@@ -899,7 +899,7 @@
   border-radius: 12px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 0.6875rem;
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
@@ -1062,7 +1062,7 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: var(--bg-page);
-  font-size: 18px;
+  font-size: 1.125rem;
   cursor: pointer;
   transition: border-color 0.2s;
 }
@@ -1100,7 +1100,7 @@
   height: 36px;
   border: none;
   background: transparent;
-  font-size: 18px;
+  font-size: 1.125rem;
   cursor: pointer;
   border-radius: 6px;
   transition: background 0.15s;

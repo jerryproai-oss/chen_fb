@@ -1,4 +1,4 @@
-﻿/* ── Admin Family Page ────────────────────────────────────── */
+/* ── Admin Family Page ────────────────────────────────────── */
 
 .container {
   max-width: 640px;
@@ -286,7 +286,7 @@
 }
 
 .adminBadge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -295,7 +295,7 @@
 }
 
 .disabledBadge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -304,7 +304,7 @@
 }
 
 .tempBadge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -313,7 +313,7 @@
 }
 
 .familyBadge {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -430,7 +430,7 @@
 
 .terminalSubtitle {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--color-text-secondary);
 }
@@ -455,7 +455,7 @@
 }
 
 .pairLinkLabel {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 600;
   color: var(--color-primary);
   margin-bottom: 8px;
@@ -473,7 +473,7 @@
 }
 
 .terminalEmpty {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
   margin: 4px 0 0;
 }

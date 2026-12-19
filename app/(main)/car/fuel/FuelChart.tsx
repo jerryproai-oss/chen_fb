@@ -28,7 +28,7 @@ export default function FuelChart({ data }: FuelChartProps) {
               background: 'var(--color-card)',
               border: '1px solid var(--color-border-light)',
               borderRadius: '8px',
-              fontSize: '12px',
+              fontSize: '0.75rem',
             }}
           />
           <Line

@@ -147,7 +147,7 @@
 }
 
 .boardEmoji {
-  font-size: 36px;
+  font-size: 2.25rem;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -171,7 +171,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 10px;
@@ -276,7 +276,7 @@
 }
 
 .emptyEmoji {
-  font-size: 64px;
+  font-size: 4rem;
   margin-bottom: 16px;
 }
 
@@ -456,7 +456,7 @@
 }
 
 .templateEmoji {
-  font-size: 28px;
+  font-size: 1.75rem;
 }
 
 .templateTitle {
@@ -466,7 +466,7 @@
 }
 
 .templateDesc {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-tertiary);
 }
 
@@ -522,7 +522,7 @@
 }
 
 .emojiBtn {
-  font-size: 24px;
+  font-size: 1.5rem;
   padding: 6px;
   background: none;
   border: 2px solid transparent;
@@ -602,7 +602,7 @@
 }
 
 .archivedBadge {
-  font-size: 11px;
+  font-size: 0.6875rem;
   padding: 2px 8px;
   background: #e0e0e0;
   color: #616161;

@@ -586,7 +586,7 @@ export default function CarManagementPanel({
                           border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
                           background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
                           color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
+                          fontSize: '0.8125rem',
                           fontWeight: bookingUserId === m.id ? 600 : 500,
                           cursor: 'pointer',
                         }}
@@ -683,36 +683,6 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
-              {isTerminal && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {familyMembers.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setBookingUserId(m.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 10px',
-                          borderRadius: '999px',
-                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
-                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
-                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
-                          fontWeight: bookingUserId === m.id ? 600 : 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
-                        <span>{m.displayName}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
               {vehicles.length > 1 && (
                 <div className={styles.formGroup}>
                   <label className={styles.formLabel}>預約車輛</label>
@@ -782,52 +752,6 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
-              {isTerminal && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {familyMembers.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setBookingUserId(m.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 10px',
-                          borderRadius: '999px',
-                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
-                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
-                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
-                          fontWeight: bookingUserId === m.id ? 600 : 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
-                        <span>{m.displayName}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {vehicles.length > 1 && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>預約車輛</label>
-                  <select
-                    className={styles.formSelect}
-                    value={bookingForm.vehicleId || vehicle?.id || ''}
-                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
-                  >
-                    {vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>出車里程 (km)</label>
                 <input type="number" className={styles.formInput} placeholder="目前里程"
@@ -857,52 +781,6 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
-              {isTerminal && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {familyMembers.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setBookingUserId(m.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 10px',
-                          borderRadius: '999px',
-                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
-                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
-                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
-                          fontWeight: bookingUserId === m.id ? 600 : 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
-                        <span>{m.displayName}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {vehicles.length > 1 && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>預約車輛</label>
-                  <select
-                    className={styles.formSelect}
-                    value={bookingForm.vehicleId || vehicle?.id || ''}
-                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
-                  >
-                    {vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>還車里程 (km)</label>
                 <input type="number" className={styles.formInput} placeholder="目前里程"
@@ -932,52 +810,6 @@ export default function CarManagementPanel({
             </div>
             <div className={styles.modalBody}>
               {error && <div className={styles.errorMsg}>{error}</div>}
-              {isTerminal && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>誰要用車？（請點選成員）</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {familyMembers.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setBookingUserId(m.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '6px 10px',
-                          borderRadius: '999px',
-                          border: bookingUserId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
-                          background: bookingUserId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
-                          color: bookingUserId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
-                          fontWeight: bookingUserId === m.id ? 600 : 500,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Avatar avatarUrl={m.avatarUrl} name={m.displayName} size="sm" />
-                        <span>{m.displayName}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {vehicles.length > 1 && (
-                <div className={styles.formGroup}>
-                  <label className={styles.formLabel}>預約車輛</label>
-                  <select
-                    className={styles.formSelect}
-                    value={bookingForm.vehicleId || vehicle?.id || ''}
-                    onChange={e => setBookingForm({ ...bookingForm, vehicleId: e.target.value })}
-                  >
-                    {vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}{v.plateNumber ? `（${v.plateNumber}）` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               {vehicle?.currentMileage != null && (
                 <div className={styles.mileageHint}>
                   目前里程：{vehicle.currentMileage.toLocaleString()} km

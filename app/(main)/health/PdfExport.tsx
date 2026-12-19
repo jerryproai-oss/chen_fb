@@ -658,14 +658,14 @@ export default function PdfExport({ onClose, userId }: PdfExportProps) {
           <div className={styles.formSection}>
             <div className={styles.formSectionTitle} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span>📊 包含指標</span>
-              <span style={{ fontSize: '11px' }}>
+              <span style={{ fontSize: '0.6875rem' }}>
                 <button type="button" onClick={selectAll} disabled={generating}
-                  style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '11px', padding: '0 4px' }}>
+                  style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.6875rem', padding: '0 4px' }}>
                   全選
                 </button>
                 |
                 <button type="button" onClick={selectNone} disabled={generating}
-                  style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '11px', padding: '0 4px' }}>
+                  style={{ background: 'none', border: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: '0.6875rem', padding: '0 4px' }}>
                   取消全選
                 </button>
               </span>
@@ -681,7 +681,7 @@ export default function PdfExport({ onClose, userId }: PdfExportProps) {
                     border: selectedMetrics.has(m.key) ? `2px solid ${m.color}` : '2px solid var(--color-border-light)',
                     background: selectedMetrics.has(m.key) ? `${m.color}10` : 'var(--color-bg)',
                     cursor: generating ? 'not-allowed' : 'pointer',
-                    fontSize: '13px', fontWeight: selectedMetrics.has(m.key) ? 600 : 400,
+                    fontSize: '0.8125rem', fontWeight: selectedMetrics.has(m.key) ? 600 : 400,
                     transition: 'all 0.15s',
                   }}
                 >
@@ -697,7 +697,7 @@ export default function PdfExport({ onClose, userId }: PdfExportProps) {
           </div>
 
           <div className={styles.formSection}>
-            <div className={styles.formSectionDesc} style={{ fontSize: '11px', lineHeight: 1.6 }}>
+            <div className={styles.formSectionDesc} style={{ fontSize: '0.6875rem', lineHeight: 1.6 }}>
               📄 封面 → 統計摘要表 → 各指標趨勢圖 → 量測明細表<br />
               💡 可提供給醫師作為健康狀況參考
             </div>
@@ -705,7 +705,7 @@ export default function PdfExport({ onClose, userId }: PdfExportProps) {
 
           {progress && (
             <div style={{
-              fontSize: '13px', padding: '10px 14px', borderRadius: '10px', textAlign: 'center',
+              fontSize: '0.8125rem', padding: '10px 14px', borderRadius: '10px', textAlign: 'center',
               background: progress.startsWith('❌') ? 'rgba(229,57,53,0.08)' : 'rgba(90,122,90,0.08)',
               color: progress.startsWith('❌') ? '#e53935' : 'var(--color-primary)',
             }}>

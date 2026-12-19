@@ -1,4 +1,4 @@
-﻿/* ── PostCard — FB 風格排版 ─────────────────────────────── */
+/* ── PostCard — FB 風格排版 ─────────────────────────────── */
 
 .card {
   background-color: var(--color-card);
@@ -50,7 +50,7 @@
 }
 
 .metaDot {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .metaIcon {
@@ -65,7 +65,7 @@
 }
 
 .publishedMeta {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-tertiary, #999);
   line-height: 1.3;
   margin-top: 1px;
@@ -78,7 +78,7 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.4;
   margin-left: 4px;
@@ -262,7 +262,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 0.875rem;
   pointer-events: none;
 }
 
@@ -314,7 +314,7 @@
   justify-content: center;
   background-color: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 700;
   letter-spacing: 1px;
 }
@@ -434,7 +434,7 @@
 }
 
 .reactionEmoji {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1;
 }
 
@@ -498,7 +498,7 @@
 }
 
 .actionEmoji {
-  font-size: 18px;
+  font-size: 1.125rem;
   line-height: 1;
 }
 
@@ -545,7 +545,7 @@
 }
 
 .milestoneIcon {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .milestoneText {

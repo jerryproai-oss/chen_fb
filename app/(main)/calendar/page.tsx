@@ -1296,7 +1296,7 @@ export default function CalendarPage() {
                           border: formAuthorId === m.id ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
                           background: formAuthorId === m.id ? 'rgba(90,122,90,0.14)' : 'var(--color-bg)',
                           color: formAuthorId === m.id ? 'var(--color-primary)' : 'var(--color-text)',
-                          fontSize: '13px',
+                          fontSize: '0.8125rem',
                           fontWeight: formAuthorId === m.id ? 600 : 500,
                           cursor: 'pointer',
                         }}

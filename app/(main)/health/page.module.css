@@ -1,4 +1,4 @@
-﻿/* ── Health Tracking Page ───────────────────────────────────── */
+/* ── Health Tracking Page ───────────────────────────────────── */
 
 /* ── Viewer Selector（查看對象切換）───────────────────────── */
 
@@ -21,7 +21,7 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
   transition: all 0.15s;
   white-space: nowrap;
@@ -49,7 +49,7 @@
   background: rgba(33, 150, 243, 0.08);
   border: 1px solid rgba(33, 150, 243, 0.2);
   color: #1565c0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-bottom: var(--space-md);
   text-align: center;
 }
@@ -232,7 +232,7 @@
   border-radius: var(--radius-full);
   background: rgba(76, 175, 80, 0.1);
   color: #4caf50;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 
@@ -362,7 +362,7 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 
@@ -520,7 +520,7 @@
 }
 
 .formSectionDesc {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-xs);
   line-height: 1.4;
@@ -540,7 +540,7 @@
   gap: 8px;
   padding: 6px 10px;
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-top: 4px;
 }
 
@@ -724,7 +724,7 @@
   border-radius: var(--radius-full);
   background: transparent;
   color: #e53935;
-  font-size: 13px;
+  font-size: 0.8125rem;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -819,7 +819,7 @@
   border: 1px solid rgba(90, 122, 90, 0.35);
   background: rgba(90, 122, 90, 0.08);
   color: var(--color-primary);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
   transition: all var(--transition-fast);
@@ -858,7 +858,7 @@
 }
 
 .guideHeaderSub {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 400;
   color: var(--color-text-secondary);
 }
@@ -872,7 +872,7 @@
   border-radius: var(--radius-full);
   background: var(--color-bg);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -940,7 +940,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
 }
 
@@ -950,7 +950,7 @@
   border-left: 3px solid #ed6c02;
   background: rgba(255, 152, 0, 0.08);
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   margin-bottom: var(--space-md);
 }
@@ -969,13 +969,13 @@
 }
 
 .guideThresholdRange {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   margin-bottom: 4px;
 }
 
 .guideThresholdDesc {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   line-height: 1.5;
   color: var(--color-text);
 }
@@ -1025,7 +1025,7 @@
 }
 
 .guideSectionTitle {
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   color: var(--color-text);
   margin: 0 0 6px;
@@ -1034,7 +1034,7 @@
 .guideList {
   margin: 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--color-text);
   display: flex;
@@ -1054,7 +1054,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #c62828;
   margin-bottom: 4px;
@@ -1062,7 +1062,7 @@
 
 .guideEmergencyBody {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.55;
   color: var(--color-text);
 }
@@ -1075,7 +1075,7 @@
   background: rgba(90, 122, 90, 0.12);
   border: 1px solid rgba(90, 122, 90, 0.3);
   color: var(--color-primary);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   margin-bottom: var(--space-sm);
 }
@@ -1090,7 +1090,7 @@
   border: 1px solid rgba(90, 122, 90, 0.25);
   margin-bottom: var(--space-sm);
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--color-text);
 }
 
@@ -1104,7 +1104,7 @@
 
 .familyVisibleDesc {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
@@ -1124,7 +1124,7 @@
   border: 1.5px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
   transition: all var(--transition-fast);

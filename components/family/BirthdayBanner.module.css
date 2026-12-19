@@ -1,4 +1,4 @@
-﻿/* ── Birthday Reminder Banner ─────────────────────────────── */
+/* ── Birthday Reminder Banner ─────────────────────────────── */
 
 .birthdaySection {
   margin-bottom: var(--space-lg);
@@ -112,7 +112,7 @@
 }
 
 .upcomingDays {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-primary);
   font-weight: 500;
 }

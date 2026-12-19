@@ -1,4 +1,4 @@
-﻿/* ── Milkdown 編輯器容器 ──────────────────────────────────── */
+/* ── Milkdown 編輯器容器 ──────────────────────────────────── */
 
 .editorContainer {
   border: 1px solid var(--color-border);
@@ -40,12 +40,12 @@
   padding: 5px 10px;
   border-top: 1px solid var(--color-border);
   background: rgba(var(--color-primary-rgb, 85, 124, 85), 0.06);
-  font-size: 12px;
+  font-size: 0.75rem;
   flex-wrap: wrap;
 }
 
 .subLabel {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   white-space: nowrap;
   margin-right: 4px;
@@ -60,7 +60,7 @@
   border-radius: 4px;
   background: var(--color-card, #fff);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
   transition: all 0.12s;
   white-space: nowrap;
@@ -99,7 +99,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-family: 'Segoe UI', system-ui, sans-serif;
   cursor: pointer;
   transition: all 0.12s;
@@ -120,13 +120,13 @@
 
 .toolbarBtnBold {
   font-weight: 800;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .toolbarBtnItalic {
   font-style: italic;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .toolbarBtnStrike {
@@ -148,7 +148,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.12s;
@@ -184,14 +184,14 @@
   align-items: center;
   margin-bottom: 12px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--color-text);
 }
 
 .guideClose {
   background: none;
   border: none;
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
   color: var(--color-text-secondary);
   padding: 4px 8px;
@@ -221,7 +221,7 @@
 }
 
 .guideSection h4 {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--color-primary);
   margin: 0 0 6px 0;
@@ -230,7 +230,7 @@
 }
 
 .guideItem {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--color-text-secondary);
   padding: 3px 0;
   display: flex;
@@ -245,7 +245,7 @@
   background: var(--color-bg, #f0f0f0);
   border: 1px solid var(--color-border);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-family: 'SF Mono', 'Consolas', monospace;
   color: var(--color-text);
   min-width: 24px;
@@ -259,7 +259,7 @@
   padding: 2px 6px;
   background: var(--color-bg, #f0f0f0);
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-family: 'SF Mono', 'Consolas', monospace;
   color: var(--color-primary);
   white-space: nowrap;
@@ -275,7 +275,7 @@
   min-height: 450px;
   padding: 20px 24px;
   outline: none;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.8;
   color: var(--color-text);
 }
@@ -287,14 +287,14 @@
 .editorReadOnly :global(.milkdown) {
   padding: 0;
   outline: none;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.8;
 }
 
 /* ── 標題樣式 ──────────────────────────────────────────────── */
 
 .editorArea :global(.milkdown) h1 {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 700;
   margin: 28px 0 14px;
   padding-bottom: 8px;
@@ -303,7 +303,7 @@
 }
 
 .editorArea :global(.milkdown) h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 600;
   margin: 24px 0 12px;
   padding-bottom: 6px;
@@ -312,14 +312,14 @@
 }
 
 .editorArea :global(.milkdown) h3 {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   margin: 20px 0 10px;
   color: var(--color-text);
 }
 
 .editorArea :global(.milkdown) h4 {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   margin: 16px 0 8px;
 }
@@ -357,7 +357,7 @@
   padding: 16px 20px;
   margin: 14px 0;
   overflow-x: auto;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
   color: #cdd6f4;
   position: relative;
@@ -386,7 +386,7 @@
   position: absolute;
   top: 6px;
   right: 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #6c7086;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -398,7 +398,7 @@
   border-collapse: collapse;
   width: 100%;
   margin: 16px 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   border: 2px solid var(--color-border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -547,15 +547,15 @@
     min-width: 32px;
     height: 32px;
     padding: 0 5px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .toolbarBtnBold {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .toolbarBtnItalic {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .toolbarSep {
@@ -566,13 +566,13 @@
   .guideBtn {
     width: 32px;
     height: 32px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .editorArea :global(.milkdown) {
     padding: 14px 16px;
     min-height: 300px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .editorArea {
@@ -581,24 +581,24 @@
 
   /* 標題在手機略小 */
   .editorArea :global(.milkdown) h1 {
-    font-size: 22px;
+    font-size: 1.375rem;
     margin: 20px 0 10px;
   }
 
   .editorArea :global(.milkdown) h2 {
-    font-size: 19px;
+    font-size: 1.1875rem;
     margin: 18px 0 8px;
   }
 
   .editorArea :global(.milkdown) h3 {
-    font-size: 16px;
+    font-size: 1rem;
     margin: 14px 0 6px;
   }
 
   /* 程式碼區塊 */
   .editorArea :global(.milkdown) pre {
     padding: 12px 14px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   /* 表格格子手機版 padding 縮小 */
@@ -606,17 +606,17 @@
   .editorArea :global(.milkdown) td {
     padding: 8px 10px;
     min-width: 60px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   /* 次工具列（表格/圖片）按鈕 */
   .toolbarBtnSub {
     padding: 3px 8px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .subLabel {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   /* 引用區塊 */
@@ -634,7 +634,7 @@
   /* placeholder 文字縮短 */
   .editorArea :global(.milkdown) :global(.ProseMirror) > p:first-child:empty::before {
     content: '在這裡輸入內容...';
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   /* 圖片 */
@@ -648,15 +648,15 @@
   .toolbarBtn {
     min-width: 30px;
     height: 30px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .toolbarBtnBold {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .toolbarBtnItalic {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 
   .toolbarSep {
@@ -666,14 +666,14 @@
 
   .editorArea :global(.milkdown) {
     padding: 12px 14px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 
   .editorArea :global(.milkdown) h1 {
-    font-size: 20px;
+    font-size: 1.25rem;
   }
 
   .editorArea :global(.milkdown) h2 {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
 }

@@ -18,7 +18,7 @@ import styles from './page.module.css';
 // recharts 圖表元件 — 動態載入避免 SSR 問題
 const HealthCharts = dynamic(
   () => import('./HealthCharts'),
-  { ssr: false, loading: () => <div className={styles.chartWrap} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-secondary)', fontSize: '13px' }}>載入圖表中...</div> }
+  { ssr: false, loading: () => <div className={styles.chartWrap} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-secondary)', fontSize: '0.8125rem' }}>載入圖表中...</div> }
 );
 
 // PDF 匯出元件 — 動態載入（含 jspdf）
@@ -823,7 +823,7 @@ export default function HealthPage() {
       <div className={styles.recordsCard}>
         <div className={styles.recordsHeader}>
           <span className={styles.recordsTitle}>量測記錄</span>
-          <span style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
             共 {records.length} 筆
           </span>
         </div>
@@ -1081,7 +1081,7 @@ export default function HealthPage() {
         </p>
         <div className={styles.shareList}>
           {sharedTo.length === 0 && (
-            <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>尚未與任何人共享</p>
+            <p style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>尚未與任何人共享</p>
           )}
           {sharedTo.map((u) => (
             <div key={u.id} className={styles.shareItem}>
@@ -1113,7 +1113,7 @@ export default function HealthPage() {
           <>
             <div className={styles.shareTitle} style={{ marginTop: '16px' }}>
               👥 共享給我的成員
-              <span style={{ fontSize: '11px', color: 'var(--color-text-secondary)', marginLeft: '8px', fontWeight: 400 }}>
+              <span style={{ fontSize: '0.6875rem', color: 'var(--color-text-secondary)', marginLeft: '8px', fontWeight: 400 }}>
                 （點擊上方切換按鈕可查看對方數據）
               </span>
             </div>
@@ -1127,7 +1127,7 @@ export default function HealthPage() {
                   type="button"
                   className={styles.exportBtn}
                   onClick={() => setViewingUserId(u.id)}
-                  style={{ fontSize: '11px' }}
+                  style={{ fontSize: '0.6875rem' }}
                 >
                   👁️ 查看數據
                 </button>
@@ -1150,7 +1150,7 @@ export default function HealthPage() {
             </div>
             <div className={styles.modalBody}>
               {error && (
-                <div style={{ color: '#e53935', fontSize: '13px', marginBottom: '12px', padding: '8px', borderRadius: '8px', background: 'rgba(229,57,53,0.08)' }}>
+                <div style={{ color: '#e53935', fontSize: '0.8125rem', marginBottom: '12px', padding: '8px', borderRadius: '8px', background: 'rgba(229,57,53,0.08)' }}>
                   {error}
                 </div>
               )}

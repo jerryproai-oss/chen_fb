@@ -31,14 +31,14 @@
 }
 
 .title {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   color: var(--color-text);
   margin: 0 0 10px;
 }
 
 .desc {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
   color: var(--color-text-secondary);
   margin: 0 0 20px;
@@ -51,7 +51,7 @@
   border-radius: var(--radius-md);
   background: var(--color-primary);
   color: #fff;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -71,7 +71,7 @@
   border-radius: var(--radius-md);
   background: rgba(229, 57, 53, 0.08);
   color: #c62828;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .successBox {
@@ -83,24 +83,24 @@
   border-radius: var(--radius-md);
   background: rgba(76, 175, 80, 0.12);
   color: #2e7d32;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .successBox p {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
 }
 
 .hint {
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #c62828;
 }
 
 .loginLink {
   display: inline-block;
   margin-top: 18px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--color-primary);
   text-decoration: none;
 }
