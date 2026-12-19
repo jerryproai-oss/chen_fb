@@ -95,6 +95,7 @@ export default function AdminFamilyPage() {
   const [terminalSuccess, setTerminalSuccess] = useState('');
   const [generatedPairUrl, setGeneratedPairUrl] = useState('');
   const [copiedPairUrl, setCopiedPairUrl] = useState(false);
+  const [justBoundDirect, setJustBoundDirect] = useState(false);
 
   async function loadTerminals() {
     try {
@@ -157,9 +158,11 @@ export default function AdminFamilyPage() {
       if (mode === 'pairing' && data.pairingPath) {
         const fullUrl = `${window.location.origin}${data.pairingPath}`;
         setGeneratedPairUrl(fullUrl);
+        setJustBoundDirect(false);
         setTerminalSuccess(`已產生「${trimmed}」的一次性綁定連結（15 分鐘內有效）`);
       } else {
-        setTerminalSuccess(`已直接將目前這台裝置綁定為「${trimmed}」！`);
+        setJustBoundDirect(true);
+        setTerminalSuccess(`已直接將目前這台裝置綁定為「${trimmed}」！請點下方「切換為公用終端模式」登出管理員帳號即可免帳密使用。`);
       }
       loadTerminals();
     } catch (err) {
@@ -167,6 +170,11 @@ export default function AdminFamilyPage() {
     } finally {
       setTerminalLoading(false);
     }
+  }
+
+  async function handleSwitchToTerminalMode() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/health';
   }
 
   async function handleRevokeTerminal(t: FamilyTerminalItem) {
@@ -624,7 +632,20 @@ export default function AdminFamilyPage() {
         {terminalError && <div className={styles.formError}>{terminalError}</div>}
         {terminalSuccess && (
           <div className={styles.successBanner}>
-            {terminalSuccess}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+              <span>{terminalSuccess}</span>
+              {justBoundDirect && (
+                <div>
+                  <button
+                    type="button"
+                    className={styles.submitBtn}
+                    onClick={handleSwitchToTerminalMode}
+                  >
+                    登出個人帳號，立即切換為公用終端模式 →
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               className={styles.bannerClose}
               onClick={() => setTerminalSuccess('')}
@@ -726,7 +747,7 @@ export default function AdminFamilyPage() {
                     <div className={styles.memberMeta}>
                       {t.pairedAt ? `綁定於 ${formatDateTime(t.pairedAt)}` : `建立於 ${formatDateTime(t.createdAt)}`}
                       {t.lastUsedAt ? ` · 最近使用 ${formatDateTime(t.lastUsedAt)}` : ''}
-                      {!isRevoked && ` · 效期至 ${formatDateTime(t.expiresAt)}`}
+                      {!isRevoked && ' · 不限天數（直到撤銷）'}
                     </div>
                   </div>
                   {!isRevoked && (

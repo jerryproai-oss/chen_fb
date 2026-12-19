@@ -136,7 +136,7 @@ export function LoginForm() {
           onChange={(e) => setRememberDevice(e.target.checked)}
           disabled={loading}
         />
-        <span>保持此裝置登入（30 天免重登）</span>
+        <span>保持此裝置登入（不限天數，直到主動登出）</span>
       </label>
 
       {/* ── 登入按鈕 ─────────────────────────────────────── */}

@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { withAuth, withTerminalOrAuth } from '@/lib/auth/middleware';
+import {
+  COOKIE_NAME,
+  REMEMBER_DEVICE_SECONDS,
+  setSessionCookie,
+} from '@/lib/auth/session';
+import { TERMINAL_COOKIE_NAME, setTerminalCookie } from '@/lib/auth/terminal';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { VALID_PALETTE_HEXES } from '@/lib/constants/calendar-colors';
 
@@ -10,12 +16,12 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * GET /api/me
  *
  * 取得目前登入使用者（或已授權家庭公用終端）的基本資訊。
- * 回傳不含 passwordHash 等敏感欄位。
+ * 若為不限天數長效登入或公用終端，順帶自動續期瀏覽器 Cookie，確保長期不登出。
  */
 export const GET = withTerminalOrAuth(
-  async (actor) => {
+  async (actor, req: NextRequest) => {
     if (actor.kind === 'terminal') {
-      return NextResponse.json({
+      const res = NextResponse.json({
         actorMode: 'terminal',
         id: null,
         username: null,
@@ -28,10 +34,22 @@ export const GET = withTerminalOrAuth(
           name: actor.terminal.name,
         },
       });
+      const rawTerminalToken = req.cookies.get(TERMINAL_COOKIE_NAME)?.value;
+      if (rawTerminalToken) {
+        const cookie = setTerminalCookie(rawTerminalToken);
+        res.cookies.set(cookie.name, cookie.value, {
+          httpOnly: cookie.httpOnly,
+          secure: cookie.secure,
+          sameSite: cookie.sameSite,
+          path: cookie.path,
+          maxAge: cookie.maxAge,
+        });
+      }
+      return res;
     }
 
-    const { user } = actor;
-    return NextResponse.json({
+    const { user, session } = actor;
+    const res = NextResponse.json({
       actorMode: 'user',
       id: user.id,
       username: user.username,
@@ -43,6 +61,22 @@ export const GET = withTerminalOrAuth(
       mustChangePassword: user.mustChangePassword,
       createdAt: user.createdAt,
     });
+
+    if (session.idleSeconds >= REMEMBER_DEVICE_SECONDS) {
+      const rawSessionToken = req.cookies.get(COOKIE_NAME)?.value;
+      if (rawSessionToken) {
+        const cookie = setSessionCookie(rawSessionToken, REMEMBER_DEVICE_SECONDS);
+        res.cookies.set(cookie.name, cookie.value, {
+          httpOnly: cookie.httpOnly,
+          secure: cookie.secure,
+          sameSite: cookie.sameSite,
+          path: cookie.path,
+          maxAge: cookie.maxAge,
+        });
+      }
+    }
+
+    return res;
   },
   { allowRestricted: true },
 );

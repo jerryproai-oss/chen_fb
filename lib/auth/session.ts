@@ -14,8 +14,11 @@ const SESSION_MAX_SECONDS = Number(
   process.env.SESSION_MAX_SECONDS ?? '604800',
 );
 
-/** 「保持此裝置登入」延長效期（秒），30 天 */
-export const REMEMBER_DEVICE_SECONDS = 30 * 24 * 60 * 60;
+/** 「保持此裝置登入」長效週期（秒）：10 年（配合自動滑動續期達成不限天數，直到主動登出或改密碼） */
+export const REMEMBER_DEVICE_SECONDS = 10 * 365 * 24 * 60 * 60;
+
+/** 瀏覽器 Cookie Max-Age 上限（400 天，符合現代瀏覽器規範，每次開啟頁面會自動續期） */
+const COOKIE_MAX_AGE_CAP = 400 * 24 * 60 * 60;
 
 // ── Cookie 設定 ──────────────────────────────────────────────
 
@@ -125,22 +128,27 @@ export async function validateSession(
   // 密碼版本不一致（密碼已變更，此 session 應失效）
   if (session.passwordVersion !== session.user.passwordVersion) return null;
 
-  // 滑動式延長：計算新的 expiresAt，但不超過 absoluteExpiresAt
+  // 滑動式延長：長效（保持登入）會同步往後延長絕對逾時，達成不限天數
   const idleSec = session.idleSeconds > 0 ? session.idleSeconds : SESSION_IDLE_SECONDS;
+  const isPersistent = idleSec >= REMEMBER_DEVICE_SECONDS;
   const newExpiresAt = new Date(
     now.getTime() + idleSec * 1000,
   );
+  const newAbsoluteExpiresAt = isPersistent
+    ? newExpiresAt
+    : session.absoluteExpiresAt;
   const cappedExpiresAt =
-    newExpiresAt > session.absoluteExpiresAt
-      ? session.absoluteExpiresAt
+    newExpiresAt > newAbsoluteExpiresAt
+      ? newAbsoluteExpiresAt
       : newExpiresAt;
 
-  // 更新 lastSeenAt 與 expiresAt
+  // 更新 lastSeenAt 與 expiresAt（長效登入一併更新 absoluteExpiresAt）
   const updatedSession = await prisma.session.update({
     where: { id: session.id },
     data: {
       lastSeenAt: now,
       expiresAt: cappedExpiresAt,
+      ...(isPersistent ? { absoluteExpiresAt: newAbsoluteExpiresAt } : {}),
     },
   });
 
@@ -204,6 +212,7 @@ function isSecureCookie(): boolean {
  * @returns 可直接傳給 cookies().set() 的參數物件
  */
 export function setSessionCookie(token: string, maxAgeSeconds?: number) {
+  const requested = maxAgeSeconds ?? SESSION_MAX_SECONDS;
   return {
     name: COOKIE_NAME,
     value: token,
@@ -211,7 +220,7 @@ export function setSessionCookie(token: string, maxAgeSeconds?: number) {
     secure: isSecureCookie(),
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: maxAgeSeconds ?? SESSION_MAX_SECONDS,
+    maxAge: Math.min(requested, COOKIE_MAX_AGE_CAP),
   };
 }
 

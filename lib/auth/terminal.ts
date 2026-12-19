@@ -4,8 +4,11 @@ import { prisma } from '@/lib/db/client';
 /** 家庭公用終端 Cookie 名稱 */
 export const TERMINAL_COOKIE_NAME = 'shiri_terminal';
 
-/** 公用終端授權預設效期：365 天（秒） */
-export const TERMINAL_MAX_SECONDS = 365 * 24 * 60 * 60;
+/** 公用終端授權資料庫效期：10 年（配合自動滑動續期達成不限天數，直到管理員撤銷為止） */
+export const TERMINAL_MAX_SECONDS = 10 * 365 * 24 * 60 * 60;
+
+/** 瀏覽器 Cookie Max-Age 上限（400 天，每次使用自動續期） */
+const TERMINAL_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 
 /** 一次性配對連結有效時間：15 分鐘（秒） */
 export const PAIRING_TTL_SECONDS = 15 * 60;
@@ -37,7 +40,7 @@ export function setTerminalCookie(token: string) {
     secure: isSecureCookie(),
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: TERMINAL_MAX_SECONDS,
+    maxAge: TERMINAL_COOKIE_MAX_AGE,
   };
 }
 
@@ -74,12 +77,15 @@ export async function validateTerminal(token: string): Promise<VerifiedTerminal 
   if (terminal.expiresAt <= now) return null;
   if (terminal.createdBy.status !== 'ACTIVE') return null;
 
-  // 節流更新最後使用時間（每 5 分鐘至多寫入一次）
+  // 節流更新最後使用時間並自動往後延長終端效期（每 5 分鐘至多寫入一次）
   if (!terminal.lastUsedAt || now.getTime() - terminal.lastUsedAt.getTime() > 5 * 60 * 1000) {
     prisma.familyTerminal
       .update({
         where: { id: terminal.id },
-        data: { lastUsedAt: now },
+        data: {
+          lastUsedAt: now,
+          expiresAt: new Date(now.getTime() + TERMINAL_MAX_SECONDS * 1000),
+        },
       })
       .catch(() => {});
   }
