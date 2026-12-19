@@ -7,6 +7,7 @@ import {
   Home, BookOpen, Users, Calendar, PenSquare, UserCircle, Search, Bell, Car,
   Heart, Moon, LogIn,
 } from 'lucide-react';
+import FontScaleControl from '@/components/ui/FontScaleControl';
 import styles from './TopNav.module.css';
 
 const LINKS = [
@@ -92,6 +93,9 @@ export default function TopNav({
               </li>
             );
           })}
+          <li>
+            <FontScaleControl />
+          </li>
           {actorMode === 'terminal' ? (
             <>
               <li>

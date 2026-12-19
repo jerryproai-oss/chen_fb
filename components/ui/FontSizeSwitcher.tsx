@@ -1,59 +1,84 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { Type } from 'lucide-react';
+import {
+  MIN_FONT_SCALE,
+  MAX_FONT_SCALE,
+  STEP_FONT_SCALE,
+  useFontScale,
+} from '@/lib/font-scale';
 import styles from './FontSizeSwitcher.module.css';
 
-type FontSize = 'small' | 'medium' | 'large';
-
-const OPTIONS: { value: FontSize; label: string }[] = [
-  { value: 'small', label: '小' },
-  { value: 'medium', label: '中' },
-  { value: 'large', label: '大' },
+const PRESETS: { value: number; label: string }[] = [
+  { value: 90, label: '精簡 90%' },
+  { value: 100, label: '標準 100%' },
+  { value: 115, label: '放大 115%' },
+  { value: 130, label: '長輩 130%' },
 ];
 
 /**
- * 字級大小切換器
- * 提供小/中/大三級字體大小選擇，存於 localStorage
+ * 字體大小百分比調整器（80% – 150%，支援 A- / 滑桿 / A+ / 快速預設）
  */
 export default function FontSizeSwitcher() {
-  const [size, setSize] = useState<FontSize>('medium');
-
-  useEffect(() => {
-    const saved = localStorage.getItem('shiri-font-size') as FontSize | null;
-    if (saved && ['small', 'medium', 'large'].includes(saved)) {
-      setSize(saved);
-    }
-  }, []);
-
-  function handleChange(newSize: FontSize) {
-    setSize(newSize);
-    localStorage.setItem('shiri-font-size', newSize);
-    if (newSize === 'medium') {
-      document.documentElement.removeAttribute('data-font-size');
-    } else {
-      document.documentElement.setAttribute('data-font-size', newSize);
-    }
-  }
+  const { scale, setScale, stepDown, stepUp, resetScale, canDecrease, canIncrease } = useFontScale();
 
   return (
     <div className={styles.container}>
-      <div className={styles.label}>
-        <Type size={16} />
-        字級大小
+      <div className={styles.headerRow}>
+        <div className={styles.label}>
+          <Type size={16} />
+          字體大小調整
+        </div>
+        <button
+          type="button"
+          className={styles.resetBadge}
+          onClick={resetScale}
+          title="點擊恢復預設 100%"
+        >
+          {scale}%{scale !== 100 ? ' · 重設' : ''}
+        </button>
       </div>
+
+      <div className={styles.stepperRow}>
+        <button
+          type="button"
+          className={styles.stepBtn}
+          onClick={stepDown}
+          disabled={!canDecrease}
+          aria-label="縮小字體"
+        >
+          A-
+        </button>
+        <input
+          type="range"
+          min={MIN_FONT_SCALE}
+          max={MAX_FONT_SCALE}
+          step={STEP_FONT_SCALE}
+          value={scale}
+          onChange={(e) => setScale(Number(e.target.value))}
+          className={styles.slider}
+          aria-label="字體縮放百分比"
+        />
+        <button
+          type="button"
+          className={`${styles.stepBtn} ${styles.stepBtnLarge}`}
+          onClick={stepUp}
+          disabled={!canIncrease}
+          aria-label="放大字體"
+        >
+          A+
+        </button>
+      </div>
+
       <div className={styles.options}>
-        {OPTIONS.map((opt) => (
+        {PRESETS.map((opt) => (
           <button
             key={opt.value}
             type="button"
-            className={`${styles.option} ${size === opt.value ? styles.active : ''}`}
-            onClick={() => handleChange(opt.value)}
-            aria-pressed={size === opt.value}
+            className={`${styles.option} ${scale === opt.value ? styles.active : ''}`}
+            onClick={() => setScale(opt.value)}
+            aria-pressed={scale === opt.value}
           >
-            <span className={styles[`size${opt.value.charAt(0).toUpperCase() + opt.value.slice(1)}`]}>
-              A
-            </span>
             <span className={styles.optionLabel}>{opt.label}</span>
           </button>
         ))}

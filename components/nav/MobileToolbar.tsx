@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Search, Bell } from 'lucide-react';
+import FontScaleControl from '@/components/ui/FontScaleControl';
 import styles from './MobileToolbar.module.css';
 
 /**
@@ -50,7 +51,8 @@ export default function MobileToolbar({
   if (actorMode === 'terminal') {
     return (
       <div className={styles.toolbar}>
-        <span style={{ fontSize: '12px', color: 'var(--color-primary)', fontWeight: 600, marginRight: 'auto' }}>
+        <FontScaleControl compact />
+        <span style={{ fontSize: '12px', color: 'var(--color-primary)', fontWeight: 600 }}>
           🏠 {terminalName || '家庭公用終端'}
         </span>
         <Link href="/login" style={{ fontSize: '12px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: 500 }}>
@@ -60,13 +62,18 @@ export default function MobileToolbar({
     );
   }
 
-  // 在搜尋頁和通知頁不顯示
+  // 在搜尋頁和通知頁隱藏搜尋與通知，僅保留字體調整
   if (pathname.startsWith('/search') || pathname.startsWith('/notifications')) {
-    return null;
+    return (
+      <div className={styles.toolbar}>
+        <FontScaleControl compact />
+      </div>
+    );
   }
 
   return (
     <div className={styles.toolbar}>
+      <FontScaleControl compact />
       <Link
         href="/search"
         className={styles.iconBtn}
