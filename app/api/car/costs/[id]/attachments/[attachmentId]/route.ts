@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { extractDriveFileId, downloadFromGoogleDrive, deleteByStoragePath } from '@/lib/google-drive';
 
@@ -9,7 +9,7 @@ type RouteContext = { params: Promise<Record<string, string>> };
 // ── GET /api/car/costs/[id]/attachments/[attachmentId] ─────
 // 下載附件（從 Google Drive 代理下載）
 
-export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
+export const GET = withTerminalOrAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
   const { id, attachmentId } = await routeCtx.params;
 
   try {
@@ -49,8 +49,12 @@ export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteConte
 // ── DELETE /api/car/costs/[id]/attachments/[attachmentId] (ADMIN)
 // 刪除附件
 
-export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: RouteContext) => {
+export const DELETE = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx: RouteContext) => {
   const { id, attachmentId } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   try {
     const attachment = await prisma.carCostAttachment.findFirst({
@@ -68,7 +72,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: Ro
     await prisma.carCostAttachment.delete({ where: { id: attachmentId } });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.MEDIA_DELETE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: attachmentId,
@@ -79,7 +84,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: Ro
   } catch (error) {
     console.error('[DELETE /api/car/costs/[id]/attachments/[attachmentId]] 刪除失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.MEDIA_DELETE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: attachmentId,

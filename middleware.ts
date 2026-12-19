@@ -48,8 +48,8 @@ const TERMINAL_ALLOWED_API_PREFIXES = [
   '/api/family/members',
   '/api/health',
   '/api/calendar',
-  '/api/car/vehicles',
-  '/api/car/bookings',
+  '/api/car',
+  '/api/ai/report-generate',
   '/api/contacts',
   '/api/auth/login',
   '/api/auth/logout',
@@ -179,7 +179,9 @@ export function middleware(request: NextRequest) {
       return secureNext();
     }
 
-    if (!TERMINAL_ALLOWED_PATHS.has(pathname)) {
+    const pageAllowed =
+      TERMINAL_ALLOWED_PATHS.has(pathname) || pathname.startsWith('/car/');
+    if (!pageAllowed) {
       return secureResponse(NextResponse.redirect(new URL('/health', request.url)));
     }
   }

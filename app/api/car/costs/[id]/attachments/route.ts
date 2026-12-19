@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { uploadToGoogleDrive } from '@/lib/google-drive';
 
@@ -19,7 +19,7 @@ const ALLOWED_MIME_TYPES = [
 // ── GET /api/car/costs/[id]/attachments ────────────────────
 // 列出附件
 
-export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
+export const GET = withTerminalOrAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
   const { id } = await routeCtx.params;
 
   try {
@@ -61,8 +61,9 @@ export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteConte
 // ── POST /api/car/costs/[id]/attachments ───────────────────
 // 上傳附件（使用 Google Drive，存放在 car-docs/年月/）
 
-export const POST = withAuth(async ({ user }, req: NextRequest, routeCtx: RouteContext) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx: RouteContext) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId } = getActorAttribution(actor);
 
   try {
     const record = await prisma.carCostRecord.findUnique({
@@ -122,7 +123,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest, routeCtx: RouteC
     const attachment = await prisma.carCostAttachment.create({
       data: {
         costRecordId: id,
-        uploaderId: user.id,
+        uploaderId: actorId,
         filename: file.name,
         storagePath,
         mimeType: file.type,
@@ -136,7 +137,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest, routeCtx: RouteC
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.MEDIA_UPLOAD,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: attachment.id,
@@ -158,7 +160,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest, routeCtx: RouteC
   } catch (error) {
     console.error('[POST /api/car/costs/[id]/attachments] 上傳失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.MEDIA_UPLOAD,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: null,

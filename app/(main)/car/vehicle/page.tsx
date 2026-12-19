@@ -75,7 +75,8 @@ export default function VehiclePage() {
       }
       if (uRes.ok) {
         const uData = await uRes.json();
-        setIsAdmin((uData.user || uData)?.role === 'ADMIN');
+        const role = (uData.user || uData)?.role;
+        setIsAdmin(role === 'ADMIN' || role === 'TERMINAL' || uData?.actorMode === 'terminal');
       }
     } catch { /* ignore */ }
   }, []);

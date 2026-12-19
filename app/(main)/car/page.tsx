@@ -1,6 +1,5 @@
 ﻿'use client';
 
-import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Car,
@@ -27,17 +26,6 @@ const EXTRA_CAR_LINKS = [
  * 提供家族用車快速預約、出車/還車、里程更新及各項車務子頁捷徑
  */
 export default function CarPage() {
-  const [isTerminal, setIsTerminal] = useState(false);
-
-  useEffect(() => {
-    fetch('/api/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.actorMode === 'terminal') setIsTerminal(true);
-      })
-      .catch(() => {});
-  }, []);
-
   return (
     <div className={styles.container}>
       <div className={styles.header}>
@@ -57,16 +45,14 @@ export default function CarPage() {
           </Link>
         </div>
 
-        {!isTerminal && (
-          <nav className={styles.subLinks} aria-label="進階車務功能">
-            {EXTRA_CAR_LINKS.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} className={styles.subLink}>
-                <Icon size={15} />
-                {label}
-              </Link>
-            ))}
-          </nav>
-        )}
+        <nav className={styles.subLinks} aria-label="進階車務功能">
+          {EXTRA_CAR_LINKS.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className={styles.subLink}>
+              <Icon size={15} />
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       <div className={styles.panelCard}>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withTerminalOrAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
@@ -43,7 +43,11 @@ export const GET = withTerminalOrAuth(async () => {
  * POST /api/car/vehicles (ADMIN)
  * 新增車輛
  */
-export const POST = withAdmin(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -88,7 +92,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_CREATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: vehicle.id,
@@ -99,7 +104,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/vehicles] 建立失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_CREATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: null,

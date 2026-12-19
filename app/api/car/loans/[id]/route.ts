@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
@@ -8,8 +8,12 @@ import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
  *
  * 更新車貸資訊
  */
-export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -47,7 +51,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE, // reuse — 無專用 UPDATE action
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,
@@ -75,7 +80,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
   } catch (error) {
     console.error('[PATCH /api/car/loans/[id]] 更新失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,
@@ -90,8 +96,12 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
  *
  * 刪除車貸（連帶刪除所有還款記錄 — 由 Prisma onDelete Cascade 處理）
  */
-export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) => {
+export const DELETE = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   const existing = await prisma.carLoan.findUnique({ where: { id } });
   if (!existing) {
@@ -102,7 +112,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) =>
     await prisma.carLoan.delete({ where: { id } });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE, // reuse
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,
@@ -113,7 +124,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) =>
   } catch (error) {
     console.error('[DELETE /api/car/loans/[id]] 刪除失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,

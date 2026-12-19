@@ -130,6 +130,8 @@ export default function MaintenancePage() {
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [familyMembers, setFamilyMembers] = useState<FamilyUser[]>([]);
   const [currentUser, setCurrentUser] = useState<FamilyUser | null>(null);
+  const [isTerminal, setIsTerminal] = useState(false);
+  const [formPaidById, setFormPaidById] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [formItem, setFormItem] = useState('');
@@ -201,17 +203,29 @@ export default function MaintenancePage() {
         if (vList.length > 0) vehicleId = vList[0].id;
       }
 
+      let terminalMode = false;
       if (meRes.ok) {
         const me = await meRes.json();
-        setCurrentUser({ id: me.id, displayName: me.displayName });
+        if (me.actorMode === 'terminal' || !me.id) {
+          terminalMode = true;
+          setIsTerminal(true);
+          setCurrentUser(null);
+        } else {
+          setIsTerminal(false);
+          setCurrentUser({ id: me.id, displayName: me.displayName });
+        }
       }
 
       if (membersRes.ok) {
         const data = await membersRes.json();
-        setFamilyMembers((data.members || []).map((m: { id: string; displayName: string }) => ({
+        const members = (data.members || []).map((m: { id: string; displayName: string }) => ({
           id: m.id,
           displayName: m.displayName,
-        })));
+        }));
+        setFamilyMembers(members);
+        if (terminalMode && members.length > 0) {
+          setFormPaidById((prev) => prev || members[0].id);
+        }
       }
 
       // 載入分攤規則
@@ -383,18 +397,18 @@ export default function MaintenancePage() {
       alert('尚無車輛資料，請先到車輛資訊頁設定');
       return;
     }
-    if (!currentUser) {
-      alert('無法取得使用者資訊');
+    const payerId = currentUser?.id || formPaidById || familyMembers[0]?.id;
+    if (!payerId) {
+      alert('無法取得付款人資訊');
       return;
     }
 
     setSubmitting(true);
     try {
       // 建立分攤人列表（所有家庭成員 + 自己）
-      const allUsers = [
-        currentUser,
-        ...familyMembers.filter(m => m.id !== currentUser.id),
-      ];
+      const allUsers = currentUser?.id
+        ? [currentUser, ...familyMembers.filter(m => m.id !== currentUser.id)]
+        : familyMembers;
 
       // 查找使用者的累計天數
       const shares = allUsers.map(u => {
@@ -415,7 +429,7 @@ export default function MaintenancePage() {
         // 若有匹配的規則，用規則的 item 名稱（後端用此名匹配 CarCostConfig）
         // 實際保修項目存在 paymentNote 裡
         item: matchedConfig ? formConfigItem : formItem.trim(),
-        paidById: currentUser.id,
+        paidById: payerId,
         paymentMethod: formPaymentMethod,
         paymentNote: formNote.trim() || null,
         settlementDate: formDate,
@@ -1108,6 +1122,22 @@ export default function MaintenancePage() {
                   min="0"
                 />
               </div>
+
+              {/* 付款人（家庭公用終端可選） */}
+              {isTerminal && familyMembers.length > 0 && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>付款人</label>
+                  <select
+                    className={styles.formSelect}
+                    value={formPaidById}
+                    onChange={e => setFormPaidById(e.target.value)}
+                  >
+                    {familyMembers.map(m => (
+                      <option key={m.id} value={m.id}>{m.displayName}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* 付款方式 */}
               <div className={styles.formGroup}>

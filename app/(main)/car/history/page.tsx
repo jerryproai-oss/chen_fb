@@ -112,7 +112,7 @@ export default function CarHistoryPage() {
   // ── Action loading state ──
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'TERMINAL';
 
   // ── Fetch user ──
   useEffect(() => {

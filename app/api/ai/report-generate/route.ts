@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { generateCarReport, CarReportData } from '@/lib/ai/report-generator';
 
-export const POST = withAuth(async (_ctx, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   try {
     const data: CarReportData = await req.json();
 

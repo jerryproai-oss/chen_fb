@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -11,7 +11,7 @@ const MAX_PAGE_SIZE = 100;
  * 列出用車通知（當前使用者的，分頁）
  * ?page=1&pageSize=20&unreadOnly=false
  */
-export const GET = withAuth(async ({ user }, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (actor, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
   const pageSize = Math.min(
@@ -19,6 +19,14 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
     Math.max(1, parseInt(searchParams.get('pageSize') || String(DEFAULT_PAGE_SIZE), 10)),
   );
   const unreadOnly = searchParams.get('unreadOnly') === 'true';
+
+  if (actor.kind === 'terminal') {
+    return NextResponse.json({
+      notifications: [],
+      pagination: { page, pageSize, total: 0, totalPages: 0 },
+    });
+  }
+  const { user } = actor;
 
   try {
     const where: Record<string, unknown> = { userId: user.id };
@@ -66,7 +74,11 @@ export const GET = withAuth(async ({ user }, req: NextRequest) => {
  * 標記已讀（批量或單筆）
  * body: { ids: string[] } 或 { id: string } 或 { all: true }
  */
-export const POST = withAuth(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  if (actor.kind === 'terminal') {
+    return NextResponse.json({ updated: 0 });
+  }
+  const { user } = actor;
   let body: Record<string, unknown>;
   try {
     body = await req.json();

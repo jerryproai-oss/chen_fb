@@ -327,10 +327,11 @@ export default function CarManagementPanel({
     setSaving(true);
     setError('');
     try {
-      const res = await fetch(`/api/car/bookings/${activeBookingId}/checkout`, {
-        method: 'POST',
+      const res = await fetch(`/api/car/bookings/${activeBookingId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          status: 'OUT',
           startMileage: checkoutForm.mileage ? parseInt(checkoutForm.mileage) : undefined,
         }),
       });
@@ -353,10 +354,11 @@ export default function CarManagementPanel({
     setSaving(true);
     setError('');
     try {
-      const res = await fetch(`/api/car/bookings/${activeBookingId}/return`, {
-        method: 'POST',
+      const res = await fetch(`/api/car/bookings/${activeBookingId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          status: 'COMPLETED',
           endMileage: returnForm.mileage ? parseInt(returnForm.mileage) : undefined,
         }),
       });
@@ -452,7 +454,7 @@ export default function CarManagementPanel({
         <span className={styles.quickActionsTitle}>🚗 車輛管理</span>
       </div>
       <div className={styles.quickActionsGrid}>
-        {(isTerminal ? QUICK_ACTIONS.slice(0, 1) : QUICK_ACTIONS).map((action, idx) => (
+        {QUICK_ACTIONS.map((action, idx) => (
           <button
             key={idx}
             type="button"
@@ -467,31 +469,17 @@ export default function CarManagementPanel({
 
       {/* Vehicle Mini Card */}
       {vehicle && (
-        isTerminal ? (
-          <div className={styles.vehicleCard}>
-            <div className={styles.vehicleInfo}>
-              <span className={styles.vehicleName}>{vehicle.name}</span>
-              <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
-            </div>
-            <div className={styles.vehicleMileage}>
-              {vehicle.currentMileage != null
-                ? `${vehicle.currentMileage.toLocaleString()} km`
-                : '— km'}
-            </div>
+        <Link href="/car/vehicle" className={styles.vehicleCard}>
+          <div className={styles.vehicleInfo}>
+            <span className={styles.vehicleName}>{vehicle.name}</span>
+            <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
           </div>
-        ) : (
-          <Link href="/car/vehicle" className={styles.vehicleCard}>
-            <div className={styles.vehicleInfo}>
-              <span className={styles.vehicleName}>{vehicle.name}</span>
-              <span className={styles.vehiclePlate}>{vehicle.plateNumber}</span>
-            </div>
-            <div className={styles.vehicleMileage}>
-              {vehicle.currentMileage != null
-                ? `${vehicle.currentMileage.toLocaleString()} km`
-                : '— km'}
-            </div>
-          </Link>
-        )
+          <div className={styles.vehicleMileage}>
+            {vehicle.currentMileage != null
+              ? `${vehicle.currentMileage.toLocaleString()} km`
+              : '— km'}
+          </div>
+        </Link>
       )}
 
       {/* Upcoming Bookings */}
@@ -528,24 +516,22 @@ export default function CarManagementPanel({
                 >
                   {BOOKING_STATUS_LABEL[b.status]}
                 </span>
-                {!isTerminal && (
-                  <div className={styles.bookingActions}>
-                    {b.status === 'RESERVED' && (
-                      <>
-                        <button type="button" className={styles.actionBtnPrimary} onClick={() => openCheckout(b.id)}>出車</button>
-                        <button type="button" className={styles.actionBtnEdit} onClick={() => openEditBooking(b)}>
-                          <Pencil size={11} />
-                        </button>
-                        <button type="button" className={styles.actionBtnDanger} onClick={() => handleDeleteBooking(b.id)}>
-                          <Trash2 size={11} />
-                        </button>
-                      </>
-                    )}
-                    {b.status === 'OUT' && (
-                      <button type="button" className={styles.actionBtnPrimary} onClick={() => openReturn(b.id)}>還車</button>
-                    )}
-                  </div>
-                )}
+                <div className={styles.bookingActions}>
+                  {b.status === 'RESERVED' && (
+                    <>
+                      <button type="button" className={styles.actionBtnPrimary} onClick={() => openCheckout(b.id)}>出車</button>
+                      <button type="button" className={styles.actionBtnEdit} onClick={() => openEditBooking(b)}>
+                        <Pencil size={11} />
+                      </button>
+                      <button type="button" className={styles.actionBtnDanger} onClick={() => handleDeleteBooking(b.id)}>
+                        <Trash2 size={11} />
+                      </button>
+                    </>
+                  )}
+                  {b.status === 'OUT' && (
+                    <button type="button" className={styles.actionBtnPrimary} onClick={() => openReturn(b.id)}>還車</button>
+                  )}
+                </div>
               </div>
             </div>
           ))

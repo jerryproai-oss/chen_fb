@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import {
   cleanupCalendarEventsForDeletedBookings,
@@ -31,8 +31,10 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
  * - COMPLETED → countedDays = applyDays
  * - CANCELLED → countedDays = 0
  */
-export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  const mileageUserId = actor.kind === 'user' ? actor.user.id : undefined;
 
   let body: Record<string, unknown>;
   try {
@@ -61,7 +63,7 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     endTime !== undefined ||
     vehicleId !== undefined ||
     status === 'CANCELLED';
-  if (isEditingContent && booking.userId !== user.id && user.role !== 'ADMIN') {
+  if (isEditingContent && booking.userId !== actorId && !isAdminOrTerminal) {
     return NextResponse.json({ error: '只有預約人或管理員可以修改或取消此預約' }, { status: 403 });
   }
 
@@ -221,7 +223,7 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
         await tx.carMileageLog.create({
           data: {
             vehicleId: booking.vehicleId,
-            userId: user.id,
+            userId: mileageUserId ?? booking.userId,
             mileage: updateData.startMileage,
             source: 'BOOKING_START',
             note: `預約出車 — ${booking.purpose}`,
@@ -239,7 +241,7 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
         await tx.carMileageLog.create({
           data: {
             vehicleId: booking.vehicleId,
-            userId: user.id,
+            userId: mileageUserId ?? booking.userId,
             mileage: updateData.endMileage,
             source: 'BOOKING_END',
             note: `還車完成 — ${booking.purpose}${updateData.tripDistance != null ? `，行駛 ${updateData.tripDistance} km` : ''}`,
@@ -251,7 +253,8 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: status ? AuditActions.CAR_BOOKING_STATUS : AuditActions.CAR_BOOKING_UPDATE,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: id,
@@ -290,7 +293,8 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
     }
     console.error('[PATCH /api/car/bookings/:id] 更新失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_BOOKING_UPDATE,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: id,
@@ -304,16 +308,17 @@ export const PATCH = withAuth(async ({ user }, req: NextRequest, routeCtx) => {
  * DELETE /api/car/bookings/[id]
  * 刪除預約（僅本人或 ADMIN；已出車/已完成不可刪）
  */
-export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => {
+export const DELETE = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
 
   const booking = await prisma.carBooking.findUnique({ where: { id } });
   if (!booking) {
     return NextResponse.json({ error: '找不到該預約' }, { status: 404 });
   }
 
-  // 只有本人或 ADMIN 可刪除
-  if (booking.userId !== user.id && user.role !== 'ADMIN') {
+  // 只有本人、ADMIN 或授權家庭公用終端可刪除
+  if (booking.userId !== actorId && !isAdminOrTerminal) {
     return NextResponse.json({ error: '權限不足' }, { status: 403 });
   }
 
@@ -346,7 +351,8 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_BOOKING_CANCEL,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: id,
@@ -357,7 +363,8 @@ export const DELETE = withAuth(async ({ user }, _req: NextRequest, routeCtx) => 
   } catch (error) {
     console.error('[DELETE /api/car/bookings/:id] 刪除失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_BOOKING_CANCEL,
       resourceType: ResourceTypes.CAR_BOOKING,
       resourceId: id,

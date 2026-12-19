@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { calculateCostShares, type CostConfig } from '@/lib/car/cost-calculator';
 
 // ── GET /api/car/costs ─────────────────────────────────────
 // 列出費用結算（支援 vehicleId, item, status, 日期範圍篩選）
 
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
   const item = searchParams.get('item');
@@ -88,7 +88,11 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
 // ── POST /api/car/costs (ADMIN) ────────────────────────────
 // 新增費用結算
 
-export const POST = withAdmin(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -272,7 +276,7 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
           periodStart: periodStart ? new Date(periodStart + 'T00:00:00Z') : null,
           periodEnd: periodEnd ? new Date(periodEnd + 'T00:00:00Z') : null,
           auditCheck: calcResult.auditCheck,
-          createdBy: user.id,
+          createdBy: actorId,
         },
       });
 
@@ -292,7 +296,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_CREATE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: record.id,
@@ -342,7 +347,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/costs] 建立失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_CREATE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: null,

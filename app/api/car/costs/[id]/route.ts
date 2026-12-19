@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { calculateCostShares, type CostConfig } from '@/lib/car/cost-calculator';
 
@@ -9,7 +9,7 @@ type RouteContext = { params: Promise<Record<string, string>> };
 // ── GET /api/car/costs/[id] ────────────────────────────────
 // 取得單筆結算詳情（含 shares, attachments, amendments）
 
-export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
+export const GET = withTerminalOrAuth(async (_ctx, _req: NextRequest, routeCtx: RouteContext) => {
   const { id } = await routeCtx.params;
 
   try {
@@ -111,8 +111,12 @@ export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx: RouteConte
 // ── PATCH /api/car/costs/[id] (ADMIN) ──────────────────────
 // 修正費用 → 建立 CarCostAmendment 記錄 → 重新計算分攤
 
-export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: RouteContext) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx: RouteContext) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -172,7 +176,7 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: Rout
         await tx.carCostAmendment.create({
           data: {
             costRecordId: id,
-            amendedBy: user.id,
+            amendedBy: actorId,
             reason: reason.trim(),
             fieldChanged: amendment.fieldChanged,
             oldValue: amendment.oldValue,
@@ -259,7 +263,7 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: Rout
           await tx.carCostAmendment.create({
             data: {
               costRecordId: id,
-              amendedBy: user.id,
+              amendedBy: actorId,
               reason: reason.trim(),
               fieldChanged: 'shares',
               oldValue: JSON.stringify(existing.shares.map((s) => ({
@@ -285,7 +289,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: Rout
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_AMEND,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: id,
@@ -296,7 +301,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: Rout
   } catch (error) {
     console.error('[PATCH /api/car/costs/[id]] 修正失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_AMEND,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: id,
@@ -309,8 +315,12 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx: Rout
 // ── DELETE /api/car/costs/[id] (ADMIN) ─────────────────────
 // 刪除費用結算
 
-export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: RouteContext) => {
+export const DELETE = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx: RouteContext) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   try {
     const existing = await prisma.carCostRecord.findUnique({
@@ -336,7 +346,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: Ro
     await prisma.carCostRecord.delete({ where: { id } });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_DELETE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: id,
@@ -347,7 +358,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx: Ro
   } catch (error) {
     console.error('[DELETE /api/car/costs/[id]] 刪除失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_COST_DELETE,
       resourceType: ResourceTypes.CAR_COST,
       resourceId: id,

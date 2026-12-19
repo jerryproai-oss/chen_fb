@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 // ── GET /api/car/config ────────────────────────────────────
 // 列出費用分攤規則（?vehicleId=&isActive=）
 
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
   const isActive = searchParams.get('isActive');
@@ -55,7 +55,11 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
 // ── POST /api/car/config (ADMIN) ───────────────────────────
 // 新增規則
 
-export const POST = withAdmin(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -120,7 +124,7 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
         effectiveFrom: new Date(effectiveFrom + 'T00:00:00Z'),
         effectiveMode: effectiveMode as import('@prisma/client').EffectiveMode,
         note: typeof note === 'string' ? note.trim() || null : null,
-        createdBy: user.id,
+        createdBy: actorId,
       },
       include: {
         vehicle: { select: { id: true, name: true } },
@@ -129,7 +133,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_CONFIG_CREATE,
       resourceType: ResourceTypes.CAR_CONFIG,
       resourceId: config.id,
@@ -156,7 +161,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/config] 建立失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_CONFIG_CREATE,
       resourceType: ResourceTypes.CAR_CONFIG,
       resourceId: null,
@@ -169,7 +175,11 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
 // ── PATCH /api/car/config (ADMIN) ──────────────────────────
 // 更新規則
 
-export const PATCH = withAdmin(async ({ user }, req: NextRequest) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -243,7 +253,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_CONFIG_UPDATE,
       resourceType: ResourceTypes.CAR_CONFIG,
       resourceId: id,
@@ -270,7 +281,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[PATCH /api/car/config] 更新失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_CONFIG_UPDATE,
       resourceType: ResourceTypes.CAR_CONFIG,
       resourceId: id,

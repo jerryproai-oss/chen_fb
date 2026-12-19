@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { testGeminiConnection } from '@/lib/car/ai-analysis';
 
 /**
@@ -7,7 +7,7 @@ import { testGeminiConnection } from '@/lib/car/ai-analysis';
  *
  * 測試 Gemini AI 連線狀態
  */
-export const GET = withAuth(async () => {
+export const GET = withTerminalOrAuth(async () => {
   try {
     const result = await testGeminiConnection();
     return NextResponse.json(result);

@@ -21,6 +21,27 @@ export type ActorContext =
   | { kind: 'user'; user: User; session: Session }
   | { kind: 'terminal'; terminal: VerifiedTerminal };
 
+/**
+ * 取得稽核紀錄與操作權限歸屬（相容個人登入與已授權家庭公用終端）
+ */
+export function getActorAttribution(actor: ActorContext): {
+  actorId: string;
+  requestId?: string;
+  isAdminOrTerminal: boolean;
+} {
+  if (actor.kind === 'terminal') {
+    return {
+      actorId: actor.terminal.createdById,
+      requestId: `terminal:${actor.terminal.id}`,
+      isAdminOrTerminal: true,
+    };
+  }
+  return {
+    actorId: actor.user.id,
+    isAdminOrTerminal: actor.user.role === 'ADMIN',
+  };
+}
+
 // ── 自訂錯誤 ─────────────────────────────────────────────────
 
 /**

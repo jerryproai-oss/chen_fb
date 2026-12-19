@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
@@ -8,7 +8,7 @@ import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
  *
  * 列出還款記錄
  */
-export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx) => {
+export const GET = withTerminalOrAuth(async (_ctx, _req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
 
   // 確認車貸存在
@@ -57,8 +57,12 @@ export const GET = withAuth(async (_ctx, _req: NextRequest, routeCtx) => {
  *
  * 標記某期已繳（?installmentNo=）→ status=PAID, paidAt=now
  */
-export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   const { searchParams } = new URL(req.url);
   const installmentNoStr = searchParams.get('installmentNo');
 
@@ -116,7 +120,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_PAYMENT,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,
@@ -140,7 +145,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
   } catch (error) {
     console.error('[PATCH /api/car/loans/[id]/payments] 標記失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_PAYMENT,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: id,

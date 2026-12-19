@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 
 /**
  * GET /api/car/reports
@@ -8,7 +8,7 @@ import { withAuth } from '@/lib/auth/middleware';
  * 報表數據（?vehicleId=&type=month|quarter|year&year=&month=）
  * 彙總：各人天數、各人費用、各項目費用、繳款狀態、油耗趨勢
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const reportType = searchParams.get('type') || 'month';
 

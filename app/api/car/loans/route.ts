@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth, withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 import { generateAmortizationSchedule } from '@/lib/car/loan-calculator';
 
@@ -9,7 +9,7 @@ import { generateAmortizationSchedule } from '@/lib/car/loan-calculator';
  *
  * 列出貸款（?vehicleId=&isActive=&loanType=）含已繳期數
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
   const isActiveParam = searchParams.get('isActive');
@@ -83,7 +83,11 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
  * 新增貸款 → 用 loan-calculator 自動產生全部 CarLoanPayment
  * 支援 loanType: CAR_LOAN | MOTORCYCLE_LOAN | PERSONAL_LOAN | OTHER
  */
-export const POST = withAdmin(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -207,7 +211,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: result.id,
@@ -244,7 +249,8 @@ export const POST = withAdmin(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/loans] 新增失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_LOAN_CREATE,
       resourceType: ResourceTypes.CAR_LOAN,
       resourceId: null,

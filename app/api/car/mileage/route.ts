@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
  * GET /api/car/mileage?vehicleId=
  * 列出里程記錄
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
 
@@ -46,7 +46,8 @@ export const GET = withAuth(async (_ctx, req: NextRequest) => {
  * POST /api/car/mileage
  * 新增手動里程記錄，並更新 Vehicle.currentMileage
  */
-export const POST = withAuth(async ({ user }, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (actor, req: NextRequest) => {
+  const { actorId, requestId } = getActorAttribution(actor);
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -81,7 +82,7 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
       prisma.carMileageLog.create({
         data: {
           vehicleId,
-          userId: user.id,
+          userId: actorId,
           mileage: Number(mileage),
           source: 'MANUAL',
           note: typeof note === 'string' ? note.trim() : null,
@@ -97,7 +98,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
     ]);
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_MILEAGE_LOG,
       resourceType: ResourceTypes.CAR_MILEAGE,
       resourceId: log.id,
@@ -119,7 +121,8 @@ export const POST = withAuth(async ({ user }, req: NextRequest) => {
   } catch (error) {
     console.error('[POST /api/car/mileage] 建立失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_MILEAGE_LOG,
       resourceType: ResourceTypes.CAR_MILEAGE,
       resourceId: null,

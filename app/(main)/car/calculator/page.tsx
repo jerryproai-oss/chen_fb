@@ -114,7 +114,7 @@ export default function CarCalculatorPage() {
   // ── 2. Load vehicles ───────────────────────────────────────
 
   useEffect(() => {
-    if (!user || user.role !== 'ADMIN') return;
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'TERMINAL')) return;
     fetch('/api/car/vehicles')
       .then((r) => r.json())
       .then((data) => {
@@ -130,11 +130,14 @@ export default function CarCalculatorPage() {
   // ── 3. Load family users ────────────────────────────────────
 
   useEffect(() => {
-    if (!user || user.role !== 'ADMIN') return;
-    fetch('/api/family')
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'TERMINAL')) return;
+    fetch('/api/family/members')
       .then((r) => r.json())
       .then((data) => {
-        const list: FamilyUser[] = data.users ?? data ?? [];
+        const members: FamilyUser[] = data.members ?? data.users ?? [];
+        const list: FamilyUser[] = user.id
+          ? [{ id: user.id, displayName: user.displayName }, ...members.filter((m) => m.id !== user.id)]
+          : members;
         setFamilyUsers(list);
         if (list.length > 0 && !paidById) {
           setPaidById(list[0].id);
@@ -358,7 +361,7 @@ export default function CarCalculatorPage() {
 
   // ── Render: Access denied ───────────────────────────────────
 
-  if (!user || user.role !== 'ADMIN') {
+  if (!user || (user.role !== 'ADMIN' && user.role !== 'TERMINAL')) {
     return (
       <div className={styles.container}>
         <div className={styles.accessDenied}>

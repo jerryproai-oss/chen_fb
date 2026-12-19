@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 type RouteContext = { params: Promise<Record<string, string>> };
@@ -10,8 +10,9 @@ type RouteContext = { params: Promise<Record<string, string>> };
 // - 本人可將 UNPAID → PAID（設 paidAt）
 // - ADMIN 可將 PAID → CONFIRMED（設 confirmedBy, confirmedAt）
 
-export const PATCH = withAuth(async ({ user }, _req: NextRequest, routeCtx: RouteContext) => {
+export const PATCH = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx: RouteContext) => {
   const { shareId } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
 
   try {
     const share = await prisma.carCostShare.findUnique({
@@ -25,8 +26,8 @@ export const PATCH = withAuth(async ({ user }, _req: NextRequest, routeCtx: Rout
       return NextResponse.json({ error: '分攤記錄不存在' }, { status: 404 });
     }
 
-    const isAdmin = user.role === 'ADMIN';
-    const isOwner = share.userId === user.id;
+    const isAdmin = isAdminOrTerminal;
+    const isOwner = actor.kind === 'user' && share.userId === actor.user.id;
 
     // 本人標記繳款：UNPAID → PAID
     if (share.paymentStatus === 'UNPAID') {
@@ -43,7 +44,8 @@ export const PATCH = withAuth(async ({ user }, _req: NextRequest, routeCtx: Rout
       });
 
       await logAudit({
-        actorId: user.id,
+        actorId,
+        requestId,
         action: AuditActions.CAR_PAYMENT_MARK,
         resourceType: ResourceTypes.CAR_PAYMENT,
         resourceId: shareId,
@@ -70,13 +72,14 @@ export const PATCH = withAuth(async ({ user }, _req: NextRequest, routeCtx: Rout
         where: { id: shareId },
         data: {
           paymentStatus: 'CONFIRMED',
-          confirmedBy: user.id,
+          confirmedBy: actorId,
           confirmedAt: new Date(),
         },
       });
 
       await logAudit({
-        actorId: user.id,
+        actorId,
+        requestId,
         action: AuditActions.CAR_PAYMENT_CONFIRM,
         resourceType: ResourceTypes.CAR_PAYMENT,
         resourceId: shareId,
@@ -102,7 +105,8 @@ export const PATCH = withAuth(async ({ user }, _req: NextRequest, routeCtx: Rout
   } catch (error) {
     console.error('[PATCH /api/car/payments/[shareId]] 更新失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_PAYMENT_MARK,
       resourceType: ResourceTypes.CAR_PAYMENT,
       resourceId: shareId,

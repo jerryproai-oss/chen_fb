@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAdmin } from '@/lib/auth/middleware';
+import { withTerminalOrAuth, getActorAttribution } from '@/lib/auth/middleware';
 import { logAudit, AuditActions, ResourceTypes, Outcomes } from '@/lib/audit';
 
 /**
  * PATCH /api/car/vehicles/[id] (ADMIN)
  * 更新車輛資訊
  */
-export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
+export const PATCH = withTerminalOrAuth(async (actor, req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -48,7 +52,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_UPDATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: vehicle.id,
@@ -59,7 +64,8 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
   } catch (error) {
     console.error('[PATCH /api/car/vehicles/:id] 更新失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_UPDATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: id,
@@ -73,8 +79,12 @@ export const PATCH = withAdmin(async ({ user }, req: NextRequest, routeCtx) => {
  * DELETE /api/car/vehicles/[id] (ADMIN)
  * 軟刪除車輛（isActive = false）
  */
-export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) => {
+export const DELETE = withTerminalOrAuth(async (actor, _req: NextRequest, routeCtx) => {
   const { id } = await routeCtx.params;
+  const { actorId, requestId, isAdminOrTerminal } = getActorAttribution(actor);
+  if (!isAdminOrTerminal) {
+    return NextResponse.json({ error: '需要管理員權限' }, { status: 403 });
+  }
 
   const existing = await prisma.vehicle.findUnique({ where: { id } });
   if (!existing) {
@@ -91,7 +101,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) =>
     });
 
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_UPDATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: id,
@@ -102,7 +113,8 @@ export const DELETE = withAdmin(async ({ user }, _req: NextRequest, routeCtx) =>
   } catch (error) {
     console.error('[DELETE /api/car/vehicles/:id] 軟刪除失敗:', error);
     await logAudit({
-      actorId: user.id,
+      actorId,
+      requestId,
       action: AuditActions.CAR_VEHICLE_UPDATE,
       resourceType: ResourceTypes.CAR_VEHICLE,
       resourceId: id,

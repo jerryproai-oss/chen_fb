@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { recognizeReceipt } from '@/lib/car/ai-analysis';
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -10,7 +10,7 @@ const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
  * 上傳收據/發票圖片，使用 Gemini Vision 辨識內容
  * 支援 multipart/form-data (file) 或 JSON (base64)
  */
-export const POST = withAuth(async (_ctx, req: NextRequest) => {
+export const POST = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   try {
     let base64Data: string;
     let mimeType = 'image/jpeg';

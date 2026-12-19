@@ -126,7 +126,7 @@ export default function CarLoanPage() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [markingPayment, setMarkingPayment] = useState<string | null>(null);
 
-  const isAdmin = userInfo?.role === 'ADMIN';
+  const isAdmin = userInfo?.role === 'ADMIN' || userInfo?.role === 'TERMINAL';
 
   // ── 取得使用者資訊 ─────────────────────────────────────────
   useEffect(() => {
@@ -134,8 +134,11 @@ export default function CarLoanPage() {
       .then(r => r.json())
       .then(data => {
         const u = data.user || data;
-        if (u?.id) {
-          setUserInfo({ id: u.id, role: u.role });
+        if (u?.id || data.actorMode === 'terminal') {
+          setUserInfo({
+            id: u?.id || '',
+            role: data.actorMode === 'terminal' ? 'TERMINAL' : u.role,
+          });
         }
       })
       .catch(() => {});

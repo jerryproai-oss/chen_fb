@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
-import { withAuth } from '@/lib/auth/middleware';
+import { withTerminalOrAuth } from '@/lib/auth/middleware';
 import { doBookingRangesOverlap } from '@/lib/car/booking-sync';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -9,7 +9,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
  * GET /api/car/conflicts?vehicleId=&startDate=&endDate=&excludeId=
  * 檢查日期範圍是否有衝突預約
  */
-export const GET = withAuth(async (_ctx, req: NextRequest) => {
+export const GET = withTerminalOrAuth(async (_ctx, req: NextRequest) => {
   const { searchParams } = new URL(req.url);
   const vehicleId = searchParams.get('vehicleId');
   const startDate = searchParams.get('startDate');
